@@ -37,7 +37,7 @@ def validate_ci() -> None:
             "rabbitmq:4-management@sha256:ffd1b50c522ad20172ffd6716a2f41db375c7269560c8f3fb9a694e210ef0852",
             "rabbitmq-diagnostics -q ping",
             "--name python-libraries-postgres",
-            "postgres:18-alpine@sha256:d3e1620b530c944afa6e887d22eb899824da68e19c52024bf98f5220c88a65b2",
+            "postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f",
             'echo "RABBITMQ_HOST=127.0.0.1"',
             'echo "RABBITMQ_USERNAME=groovemap"',
             'echo "RABBITMQ_PASSWORD=groovemap"',

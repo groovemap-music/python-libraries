@@ -165,7 +165,7 @@ def new_id() -> uuid.UUID:
 
     Time-ordered, so index locality and insert ordering behave like a sequence without a central
     allocator, and opaque, so it carries no provider meaning. This is the same format the
-    database's ``uuidv7()`` column default produces; the deployment pins PostgreSQL 18 and
+    database's ``uuidv7()`` column default produces; the deployment pins PostgreSQL 19 and
     Python 3.14 precisely so both sides can generate it from a standard facility.
     """
     return uuid.uuid7()
