@@ -79,7 +79,7 @@ jobs:
           --env POSTGRES_USER=groovemap \
           --env POSTGRES_PASSWORD=groovemap \
           --env POSTGRES_DB=groovemap \
-          postgres:18-alpine@sha256:d3e1620b530c944afa6e887d22eb899824da68e19c52024bf98f5220c88a65b2
+          postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
         postgres_ready=false
         for attempt in $(seq 1 30); do
           if docker exec python-libraries-postgres pg_isready --quiet --host 127.0.0.1 --username groovemap --dbname groovemap; then
