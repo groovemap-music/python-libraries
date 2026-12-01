@@ -96,8 +96,9 @@ bump-preview:
     uv run cz bump --dry-run --changelog --yes --check-consistency
 
 # Update local version metadata and changelog only; do not commit, tag, push, or publish.
+# The wrapper keeps a hand-written `## Unreleased` section as `### Release notes` under the new version.
 bump:
-    uv run cz bump --version-files-only --changelog --yes --check-consistency
+    uv run python scripts/bump_keeping_release_notes.py
     uv lock
 
 release-dry-run: check
