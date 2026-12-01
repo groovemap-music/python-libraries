@@ -101,9 +101,25 @@ RUNTIME_METRICS_CONFIG: dict[str, list[str] | None] = {
 # Scheduling delay of an asyncio loop, the one runtime signal no library provides.
 EVENT_LOOP_LAG = "groovemap.runtime.event_loop.lag"
 
-# A healthy loop schedules within a millisecond; a saturated one takes seconds. The boundaries
-# span that range so both ends stay legible on a heatmap instead of piling into one bucket.
-EVENT_LOOP_LAG_BUCKETS = (0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0)
+# A healthy loop schedules within a millisecond, often well under it; a saturated one takes
+# seconds. The boundaries start below a millisecond so a healthy loop's jitter is resolved, and
+# end at a few seconds so a saturated one is not all in the overflow bucket. Values are seconds.
+EVENT_LOOP_LAG_BUCKETS = (
+    0.0001,
+    0.00025,
+    0.0005,
+    0.001,
+    0.005,
+    0.01,
+    0.025,
+    0.05,
+    0.1,
+    0.25,
+    0.5,
+    1.0,
+    2.5,
+    5.0,
+)
 
 # Probe endpoints are excluded by default: they are polled constantly and would otherwise
 # dominate the request histogram without telling an operator anything.
@@ -483,6 +499,20 @@ def setup_telemetry(service_name: str, *, service_version: str | None = None) ->
         return _provider
 
 
+def create_event_loop_lag_histogram(meter: Any) -> Any:
+    """Declare the lag histogram on ``meter`` with the seconds-scale ``EVENT_LOOP_LAG_BUCKETS``.
+
+    The OpenTelemetry default boundaries are in milliseconds, so without the advisory list a
+    lag of 30 ms (0.03 s) would fall in the first bucket of a seconds histogram.
+    """
+    return meter.create_histogram(
+        EVENT_LOOP_LAG,
+        unit="s",
+        description="Delay between when the event loop should have run a callback and when it did.",
+        explicit_bucket_boundaries_advisory=list(EVENT_LOOP_LAG_BUCKETS),
+    )
+
+
 async def _sample_event_loop_lag(interval_s: float, histogram: Any) -> None:
     """Record how much longer than ``interval_s`` each sleep actually took.
 
@@ -517,12 +547,7 @@ class _EventLoopMonitorRegistry:
             return existing
 
         try:
-            histogram = get_meter(INSTRUMENTATION_SCOPE).create_histogram(
-                EVENT_LOOP_LAG,
-                unit="s",
-                description="Delay between when the event loop should have run a callback and when it did.",
-                explicit_bucket_boundaries_advisory=list(EVENT_LOOP_LAG_BUCKETS),
-            )
+            histogram = create_event_loop_lag_histogram(get_meter(INSTRUMENTATION_SCOPE))
             monitor = loop.create_task(_sample_event_loop_lag(max(interval_s, 0.0), histogram), name="groovemap-event-loop-monitor")
         except Exception:
             logger.warning("⚠️ Could not start the event-loop monitor — running without the lag histogram", exc_info=True)

@@ -481,7 +481,7 @@ configured provider only, so a service with no endpoint pays nothing.
 `start_event_loop_monitor(interval_s=1.0)` starts the one runtime signal no library provides.
 It samples how much longer each `interval_s` sleep actually took, which is the time the loop
 could not run a ready callback, and records it into `groovemap.runtime.event_loop.lag` with
-explicit boundaries from one millisecond to five seconds. Call it from the service's running
+explicit seconds-scale boundaries from 0.1 ms to five seconds. Call it from the service's running
 loop after `setup_telemetry`. It returns the sampling task, or `None` when there is nothing to
 sample into: before `setup_telemetry`, with metrics export off, without the `otel` extra, or
 outside a running loop. It is idempotent per loop, never raises, and `shutdown_telemetry`

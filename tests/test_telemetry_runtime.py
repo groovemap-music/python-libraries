@@ -192,8 +192,26 @@ def test_a_missing_instrumentor_package_logs_once(monkeypatch: pytest.MonkeyPatc
 
 def test_the_lag_histogram_name_and_buckets_are_the_documented_ones() -> None:
     assert telemetry.EVENT_LOOP_LAG == "groovemap.runtime.event_loop.lag"
-    assert telemetry.EVENT_LOOP_LAG_BUCKETS[0] == 0.001
+    assert telemetry.EVENT_LOOP_LAG_BUCKETS[0] == 0.0001
     assert telemetry.EVENT_LOOP_LAG_BUCKETS[-1] == 5.0
+    assert list(telemetry.EVENT_LOOP_LAG_BUCKETS) == sorted(telemetry.EVENT_LOOP_LAG_BUCKETS)
+
+
+def test_a_thirty_millisecond_lag_lands_in_the_fifty_millisecond_bucket() -> None:
+    # Exercise the production declaration, not a copy of its arguments: the histogram is built by
+    # the same helper the sampler uses, against a real SDK meter.
+    reader = InMemoryMetricReader()
+    meter = SdkMeterProvider(metric_readers=[reader]).get_meter("lag-probe")
+
+    telemetry.create_event_loop_lag_histogram(meter).record(0.030)
+
+    (metric,) = reader.get_metrics_data().resource_metrics[0].scope_metrics[0].metrics
+    assert metric.name == telemetry.EVENT_LOOP_LAG
+    assert metric.unit == "s"
+    (point,) = metric.data.data_points
+    assert tuple(point.explicit_bounds) == telemetry.EVENT_LOOP_LAG_BUCKETS
+    filled = [point.explicit_bounds[index] for index, count in enumerate(point.bucket_counts) if count]
+    assert filled == [0.05]
 
 
 def test_the_monitor_is_a_noop_outside_a_running_loop(caplog: pytest.LogCaptureFixture) -> None:
