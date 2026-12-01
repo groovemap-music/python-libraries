@@ -7,6 +7,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- Extend the `groovemap.runtime.event_loop.lag` bucket boundaries down to 0.1 ms, so a healthy loop's sub-millisecond
+  scheduling jitter is resolved instead of falling in the first 1 ms bucket. The histogram already declared seconds-scale
+  boundaries (1 ms to 5 s); the upper end and the metric name and unit are unchanged. Helper
+  `telemetry.create_event_loop_lag_histogram` declares the instrument. Dashboards that read this series without
+  hard-coded `le` values are unaffected. The version is not bumped here; the release owner tags it.
+
 - Fix the duration histograms in `common.runtime_metrics` using OpenTelemetry's millisecond-scale default
   buckets for values recorded in seconds. `db.client.operation.duration`, `messaging.client.operation.duration`
   and `db.client.connection.wait_time` now declare explicit seconds-scale bucket boundaries (0.1 ms to 60 s),
