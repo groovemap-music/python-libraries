@@ -97,12 +97,19 @@ body.
 
 | Purpose | Recipes |
 | --- | --- |
-| Discover and provision | `just` / `just default` lists recipes; `just setup` installs the locked workspace and all supported extras |
+| Discover and provision | `just` / `just default` lists recipes; `just setup` installs the locked workspace and all supported extras, and fetches the pinned publication-hygiene script |
 | Repair and local feedback | `just format` applies formatting and safe lint fixes; `just test-integration` exercises the live RabbitMQ integration path |
-| Complete pre-merge gate | `just check` runs `setup`, then composes `format-check`, `lint`, `typecheck`, `test`, `automation-check`, `consumer-matrix-check`, `publication-readiness-check`, `media-taxonomy-check`, `identity-vocabulary-check`, `event-vocabulary-check`, `identifier-vocabulary-check`, `company-role-vocabulary-check`, `build`, `distribution-check`, `install-check`, `license-check`, `secret-scan`, and `bump-preview` |
+| Complete pre-merge gate | `just check` runs `setup`, then composes `format-check`, `lint`, `typecheck`, `test`, `automation-check`, `consumer-matrix-check`, `publication-readiness-check`, `media-taxonomy-check`, `identity-vocabulary-check`, `event-vocabulary-check`, `identifier-vocabulary-check`, `company-role-vocabulary-check`, `build`, `distribution-check`, `install-check`, `license-check`, `secret-scan`, `bump-preview`, and `hygiene --base origin/main` |
 | CI capability aliases | `just coverage` delegates to `test`; the other individual check dependencies are supported for focused CI or developer diagnosis |
 | Network and release rehearsal | `just audit` queries vulnerability data; `just release-dry-run` adds checksums, an SBOM, notices, and provenance after `check`; `just publication-readiness` adds `audit` and the final attestation |
 | Approved version maintenance | `just bump` updates local version metadata, changelog, and lock data only |
+
+`hygiene` is a repository extension: the recipe from automation's
+[Run publication hygiene locally](https://github.com/groovemap-music/automation/blob/main/docs/interfaces.md#run-publication-hygiene-locally),
+copied unchanged. It runs the publication-hygiene script that CI runs, fetched at the commit
+`.github/workflows/ci.yml` pins `reusable-ci.yml` to. `just setup` fetches it (`just hygiene --fetch`)
+into the Git directory; `just check` runs it offline over the worktree and every commit not on
+`origin/main`. After a pin change, run `just setup` again; until then the recipe exits 2.
 
 Network access and publishing stay outside `just check`. `audit` needs current vulnerability
 data, while `bump`, `release-dry-run`, and `publication-readiness` remain local-only; none publishes,
