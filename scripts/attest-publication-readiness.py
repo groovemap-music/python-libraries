@@ -18,8 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "groovemap-music/python-libraries"
 REPOSITORY_URL = f"https://github.com/{REPOSITORY}"
 AUTOMATION_REVISIONS = {
-    "ci.yml": "9c0473aa7042f4cd78939d4a4e8254af879c501d",
-    "release.yml": "9c0473aa7042f4cd78939d4a4e8254af879c501d",
+    "ci.yml": "233a6a1d2c29f8c8fe6a7c36b19dc385936a044c",
+    "release.yml": "233a6a1d2c29f8c8fe6a7c36b19dc385936a044c",
 }
 FORBIDDEN_HISTORY_PATHS = (
     re.compile(r"(^|/)\.planning(/|$)"),

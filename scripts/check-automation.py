@@ -4,8 +4,8 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CI_AUTOMATION_REVISION = "9c0473aa7042f4cd78939d4a4e8254af879c501d"
-RELEASE_AUTOMATION_REVISION = "9c0473aa7042f4cd78939d4a4e8254af879c501d"
+CI_AUTOMATION_REVISION = "233a6a1d2c29f8c8fe6a7c36b19dc385936a044c"
+RELEASE_AUTOMATION_REVISION = "233a6a1d2c29f8c8fe6a7c36b19dc385936a044c"
 
 
 def require_markers(text: str, markers: set[str], subject: str) -> None:
