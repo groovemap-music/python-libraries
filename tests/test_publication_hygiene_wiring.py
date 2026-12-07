@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # The `hygiene` recipe is copied unchanged from automation's interface guide ("Run publication
 # hygiene locally"). Its block (comment through the `exec` line) must stay byte-identical to the
 # documented recipe, so this digest is the only thing that may change it, and only in step with it.
-DOCUMENTED_HYGIENE_RECIPE_SHA256 = "2e9f21d042fee98b8ed58f876d6132dc859d4e33d0b87a78f6de87f55535a3f4"
+DOCUMENTED_HYGIENE_RECIPE_SHA256 = "0b09f84286a595276841a08ab99f3572495ce9f69f1b605807d60a9b91c063a6"
 
 
 def hygiene_recipe(justfile: str) -> str:
