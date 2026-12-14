@@ -13,7 +13,7 @@ from urllib.parse import quote as _url_quote
 if TYPE_CHECKING:
     from collections.abc import Sequence  # pragma: no cover
 
-import orjson
+import meteorjson
 import structlog
 
 from common import query_debug
@@ -381,7 +381,7 @@ def neo4j_security_kwargs() -> dict[str, Any]:
 
 
 def orjson_serializer(msg: dict[str, Any], **_kwargs: Any) -> str:
-    """Custom JSON serializer using orjson for consistency with Rust extractor.
+    """Custom JSON serializer using meteorjson for consistency with Rust extractor.
 
     Handles non-serializable types like exceptions by converting them to strings.
     """
@@ -392,7 +392,7 @@ def orjson_serializer(msg: dict[str, Any], **_kwargs: Any) -> str:
             return f"{type(obj).__name__}: {obj!s}"
         return str(obj)
 
-    return orjson.dumps(msg, option=orjson.OPT_SORT_KEYS, default=default).decode("utf-8")
+    return meteorjson.dumps(msg, option=meteorjson.OPT_SORT_KEYS, default=default).decode("utf-8")
 
 
 def setup_logging(
