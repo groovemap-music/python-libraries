@@ -21,7 +21,6 @@ classifiers = [
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
-    "orjson>=3.12.0",
     "structlog>=26.1.0",
 ]
 

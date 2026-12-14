@@ -1,19 +1,24 @@
 """Reusable configuration primitives, including VALKEY_* store connection settings."""
 
+import dataclasses
+import json
 import logging
+import math
 import sys
 import warnings
+from datetime import date, datetime, time
+from enum import Enum
 from importlib import import_module
 from os import getenv
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, overload
 from urllib.parse import quote as _url_quote
+from uuid import UUID
 
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence  # pragma: no cover
+    from collections.abc import Callable, Sequence  # pragma: no cover
 
-import orjson
 import structlog
 
 from common import query_debug
@@ -380,19 +385,71 @@ def neo4j_security_kwargs() -> dict[str, Any]:
     return {"encrypted": True, "trusted_certificates": neo4j.TrustAll()}
 
 
-def orjson_serializer(msg: dict[str, Any], **_kwargs: Any) -> str:
-    """Custom JSON serializer using orjson for consistency with Rust extractor.
+def _json_default(obj: Any) -> Any:
+    """Encode the values the standard ``json`` module rejects, the way orjson did.
 
-    Handles non-serializable types like exceptions by converting them to strings.
+    Dates and times become ISO 8601 strings, UUIDs their canonical form, enums their value and
+    dataclass instances a dict. An exception becomes ``"Type: message"``; anything else its
+    ``str()``, so an unexpected field type never stops a record from being written.
     """
-
-    def default(obj: Any) -> Any:
-        """Convert non-serializable objects to strings."""
-        if isinstance(obj, Exception):
-            return f"{type(obj).__name__}: {obj!s}"
+    if isinstance(obj, Exception):
+        return f"{type(obj).__name__}: {obj!s}"
+    if isinstance(obj, datetime | date | time):
+        return obj.isoformat()
+    if isinstance(obj, UUID):
         return str(obj)
+    if isinstance(obj, Enum):
+        return obj.value
+    if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
+        return dataclasses.asdict(obj)
+    return str(obj)
 
-    return orjson.dumps(msg, option=orjson.OPT_SORT_KEYS, default=default).decode("utf-8")
+
+def _without_non_finite(value: Any) -> Any:
+    """Return ``value`` with every NaN or infinite float replaced by ``None``."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {key: _without_non_finite(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [_without_non_finite(item) for item in value]
+    return value
+
+
+def json_serializer(msg: dict[str, Any], **_kwargs: Any) -> str:
+    """Serialize one log record as compact JSON with sorted keys, using the standard library.
+
+    The output matches what the earlier orjson serializer wrote, so log parsers see no change:
+    no whitespace between tokens, keys sorted, non-ASCII text written as UTF-8 rather than
+    ``\\u`` escapes, and NaN or infinite floats written as ``null`` so every line stays valid
+    JSON. Values ``json`` cannot encode go through ``_json_default``.
+
+    orjson was dropped because 3.13.0, its newest release, carries open heap-overflow advisories
+    in ``orjson.dumps()`` (PYSEC-2026-4403 to PYSEC-2026-4406) with no fixed version.
+    """
+    try:
+        return _dumps(msg, _json_default)
+    except ValueError as exc:
+        if "Out of range float" not in str(exc):
+            raise
+    # A NaN or infinite float, possibly inside a value _json_default converted: write the record
+    # anyway, with that value as null, as orjson did.
+    return _dumps(_without_non_finite(msg), lambda obj: _without_non_finite(_json_default(obj)))
+
+
+def _dumps(value: Any, default: Callable[[Any], Any]) -> str:
+    return json.dumps(
+        value,
+        default=default,
+        ensure_ascii=False,
+        separators=(",", ":"),
+        sort_keys=True,
+        allow_nan=False,
+    )
+
+
+# The serializer's name before orjson was dropped. Kept so existing imports keep working.
+orjson_serializer = json_serializer
 
 
 def setup_logging(
@@ -502,7 +559,7 @@ def setup_logging(
             processors=[
                 structlog.stdlib.ProcessorFormatter.remove_processors_meta,
                 structlog.processors.dict_tracebacks,
-                structlog.processors.JSONRenderer(serializer=orjson_serializer),
+                structlog.processors.JSONRenderer(serializer=json_serializer),
             ],
         )
     )
@@ -527,7 +584,7 @@ def setup_logging(
                     processors=[
                         structlog.stdlib.ProcessorFormatter.remove_processors_meta,
                         structlog.processors.dict_tracebacks,
-                        structlog.processors.JSONRenderer(serializer=orjson_serializer),
+                        structlog.processors.JSONRenderer(serializer=json_serializer),
                     ],
                 )
             )

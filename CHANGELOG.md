@@ -7,6 +7,19 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+- Drop orjson. `setup_logging` now writes JSON log records with the standard library `json`
+  (`common.config.json_serializer`), and orjson is no longer a dependency of `groovemap-runtime`.
+  orjson 3.13.0, its newest release, has four open advisories (PYSEC-2026-4403 to
+  PYSEC-2026-4406: heap overflows in `orjson.dumps()`) with no fixed version, and every log
+  record went through `orjson.dumps`, so `just audit` failed. The output is unchanged: compact,
+  sorted keys, non-ASCII as UTF-8, NaN and infinity as `null`, dates and times as ISO 8601,
+  UUIDs, enums and exceptions as before. Two small differences: dataclass fields are now sorted
+  like every other object, and a small float may print as `1e-07` where orjson wrote `1e-7`
+  (the same value). The old name `orjson_serializer` still works. A service that needs orjson
+  for its own code must now declare it itself; services that only had it through this library
+  can drop their `pip-audit` ignores for these advisories once they pin a revision that includes this
+  change. The version is not bumped here; the release owner tags it.
+
 - Extend the `groovemap.runtime.event_loop.lag` bucket boundaries down to 0.1 ms, so a healthy loop's sub-millisecond
   scheduling jitter is resolved instead of falling in the first 1 ms bucket. The histogram already declared seconds-scale
   boundaries (1 ms to 5 s); the upper end and the metric name and unit are unchanged. Helper
