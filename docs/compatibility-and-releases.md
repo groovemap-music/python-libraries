@@ -89,6 +89,14 @@ the reviewer's call; when one of them breaks a caller, mark the commit `!` and r
 the same way. Compatible changes record themselves under `## Unreleased` in the changelog and
 leave both versions alone.
 
+`just bump-preview`, also part of `just check`, enforces the commit side
+(`scripts/check-breaking-change-bump.py`). It reads the commits since the newest release tag
+reachable from `HEAD` and picks the ones Commitizen's rules call breaking: a `!` after the type
+or scope, or a `BREAKING CHANGE:` footer. If there are any and the version has not reached the
+version that tag takes for them (the next minor on 0.x, the next major from 1.0), it fails and
+lists them. So a break the recorded surface cannot see still has to carry its bump, and a commit
+that is not breaking must not say it is.
+
 Raising the version does not break a consumer in place: it keeps the commit it pins. A consumer
 that moves its commit pin past the bump raises its version requirement in the same change, which
 is where it reads the breaking entries in the changelog. Moving the consumers in the compatibility
