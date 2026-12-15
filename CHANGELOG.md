@@ -5,7 +5,9 @@ All notable changes to the GrooveMap Python libraries will be documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project uses [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## v0.2.0 (2026-12-14)
+
+### Release notes
 
 - Drop orjson. `setup_logging` now writes JSON log records with the standard library `json`
   (`common.config.json_serializer`), and orjson is no longer a dependency of `groovemap-runtime`.
@@ -18,13 +20,13 @@ project uses [Semantic Versioning](https://semver.org/).
   (the same value). The old name `orjson_serializer` still works. A service that needs orjson
   for its own code must now declare it itself; services that only had it through this library
   can drop their `pip-audit` ignores for these advisories once they pin a revision that includes this
-  change. The version is not bumped here; the release owner tags it.
+  change.
 
 - Extend the `groovemap.runtime.event_loop.lag` bucket boundaries down to 0.1 ms, so a healthy loop's sub-millisecond
   scheduling jitter is resolved instead of falling in the first 1 ms bucket. The histogram already declared seconds-scale
   boundaries (1 ms to 5 s); the upper end and the metric name and unit are unchanged. Helper
   `telemetry.create_event_loop_lag_histogram` declares the instrument. Dashboards that read this series without
-  hard-coded `le` values are unaffected. The version is not bumped here; the release owner tags it.
+  hard-coded `le` values are unaffected.
 
 - Fix the duration histograms in `common.runtime_metrics` using OpenTelemetry's millisecond-scale default
   buckets for values recorded in seconds. `db.client.operation.duration`, `messaging.client.operation.duration`
@@ -32,15 +34,14 @@ project uses [Semantic Versioning](https://semver.org/).
   so a 30 ms operation lands in the 0.05 s bucket instead of the first 0-5 bucket. Metric names and units are
   unchanged, and the boundaries are the same as catalog-api's `db.client.operation.duration`. Dashboards that
   read these series without hard-coded `le` values are unaffected. The boundaries are advisory: an
-  OpenTelemetry SDK that ignores `explicit_bucket_boundaries_advisory` keeps the defaults. The version is not
-  bumped here; the release owner tags it.
+  OpenTelemetry SDK that ignores `explicit_bucket_boundaries_advisory` keeps the defaults.
 
 - Add optional `from_label_id` / `to_label_id` to `common.agent_tools.find_path`, with a new optional
   `resolve_label_id(driver, label_id)` callable. When an id is set and that end's type is `label`,
   the end resolves by id, so a label whose name is shared can be picked exactly. Ids on non-label
   ends are ignored. Calls without ids are unchanged, and `ResolveNameFn` keeps its signature, so
   existing resolver closures keep working. An id on a label end without `resolve_label_id` raises
-  `ValueError`. The version is not bumped here; the release owner tags it.
+  `ValueError`.
 
 - Fix `AsyncBatchEngine` reporting a key complete while its records were on the broker. Deliveries
   returned at `max_hold_s` now count in `flush()` and `snapshot()["pending"]` until they are
@@ -158,3 +159,108 @@ project uses [Semantic Versioning](https://semver.org/).
 - Add a `media` filter to the agent tools' `search` and a typed `MediaBlock` pass-through on
   `get_release_details`.
 - Extract `groovemap-runtime` and `groovemap-agent-tools` from the GrooveMap monorepo.
+
+### BREAKING CHANGE
+
+- discovery.search now takes valkey= instead of redis=, and
+passes it to search_fn under the "valkey" key. No compatibility alias is
+provided. Downstream callers must pass valkey= after bumping to this revision.
+- REDIS_* environment variables are ignored and
+common.config._build_redis_url() no longer exists; set VALKEY_* instead.
+
+### Feat
+
+- **release**: fail check when a public name breaks without a version bump
+- **agent-tools**: resolve find_path label ends by id
+- **person-names**: add one strip rule for Person name padding
+- **neo4j**: make busy_progress_window a constructor option
+- **postgres**: enable TCP keepalive and tcp_user_timeout on connections
+- **postgres**: shrink idle pool connections and report pool usage and wait
+- **config**: add VALKEY_TLS settings to get_valkey_url
+- **config**: add VALKEY_DB, VALKEY_KEY_PREFIX and key/pattern helpers
+- **delivery**: track admitted handler lifetimes
+- **config**: add Valkey URL builder with deprecated Redis fallback
+- **events**: re-vendor the events vocabulary revision that publishes the fit surface
+- **runtime**: add common.identifiers with block validation and alias extraction
+- **runtime**: vendor the identifier and company-role vocabularies
+- **batch**: add async delivery engine
+- **delivery**: centralize terminal settlement
+- **runtime**: add common.events envelope models and stdlib validation
+- **runtime**: add common.identity with id minting and the bulk alias resolve
+- **runtime**: open spans at the wrapper choke points and carry context over AMQP
+- **telemetry**: emit process and event-loop runtime metrics
+- **telemetry**: install a TracerProvider beside the MeterProvider
+- **agent-tools**: add a media filter and typed media pass-through
+- **runtime**: add the shared common.media taxonomy mappers
+- **runtime**: vendor the media taxonomy with a digest check
+- **telemetry**: add FastAPI and httpx instrumentation helpers
+- **telemetry**: instrument the database and broker resilience wrappers
+- **telemetry**: add common.telemetry OTLP/HTTP metrics bootstrap
+- **libraries**: align GrooveMap runtime standards
+- **libraries**: extract shared Python packages
+
+### Fix
+
+- **logging**: serialize log records with stdlib json and drop orjson
+- **hygiene**: cache publication-hygiene per clone from automation 64829cf
+- **release**: re-vendor the release-notes bump wrapper from automation
+- **release**: keep hand-written Unreleased notes across just bump
+- **telemetry**: resolve sub-millisecond event-loop lag
+- **runtime**: give duration histograms seconds-scale buckets
+- **batch**: hold every delivery to max_hold_s, not only a key in backoff
+- **batch**: keep returned deliveries pending and bound hung writes
+- **delivery**: earn the default redelivery budget only from a wait that waited
+- **batch**: restore the requeue budget to BatchPolicy
+- **delivery**: tie the redelivery budget to pacing so an outage keeps good records
+- **delivery**: dead-letter a message that keeps failing at a stated bound
+- **batch**: return True from flush only when nothing is pending
+- **batch**: stop one busy key starving other keys and stalling after channel loss
+- **neo4j**: count only completed sessions as busy-probe progress
+- **db**: bound the busy-probe exemption and keep borrower errors from resetting the failure count
+- **db**: close the health probe's fail-open, stale-TTL and stale-handle defects
+- **db**: satisfy the type checker in the out-of-lock probe path
+- **db**: run the async health probe outside the handle lock
+- **postgres**: treat only data-caused SQLSTATE classes as permanent
+- **postgres**: classify permanent PostgreSQL errors by SQLSTATE and bound batch holds
+- **config**: reject unrecognized VALKEY_TLS flag values
+- **logging**: make the profiling log configurable and non-fatal when unwritable
+- **logging**: make LOG_FILE configurable and fall back to console when the file is unwritable
+- **delivery**: share loop-owned write admission and bounded drain (#21)
+- **delivery**: add cancellation-safe shared write admission
+- **delivery**: canonicalize shared write admission
+- **deps**: upgrade msgpack past CVE-2026-114613
+- **delivery**: share cancellation-safe writer admission
+- **fixtures**: re-vendor event and identifier fixtures at the vocabulary design commit
+- **deps**: upgrade filelock to 4.2.1 past CVE-2026-112940
+- **deps**: bump multidict to fix CVE-2026-104874 (#14)
+- **deps**: bump multidict to fix CVE-2026-104874 flagged by pip-audit
+- **deps**: repair inherited urllib3 audit vulnerabilities
+- **logging**: preserve deployment context across threads
+- **validation**: verify recorded historical consumer evidence
+- **neo4j**: resolve async session annotations at runtime
+- **logging**: bound application log files
+- **identifiers**: accept schema-valid MusicBrainz sources
+- **ci**: start the RabbitMQ container as the rabbitmq user
+- **ci**: fail fast when the RabbitMQ integration container dies on boot
+- **batch**: preserve settlement failure atomicity
+- **runtime**: keep flatten_descriptions public and reconcile the export lists
+- **agent-tools**: export validate_media_filter and media_of, fix stale docstring
+- **build**: type-check agent-tools in the typecheck gate
+- **telemetry**: keep OpenTelemetry out of the base dependencies
+- **telemetry**: keep the exception tuple parenthesized for consumer type checkers
+- **compatibility**: let the consumer rehearsal complete in a detached clone
+- **runtime**: retain consumer type-check compatibility
+- **validation**: provision locked extras before checks
+
+### Refactor
+
+- **agent-tools**: rename discovery redis parameter and mapping key to valkey
+- **config**: remove transitional Redis URL helper and REDIS_* fallbacks
+- **postgres**: remove unused sync pool
+- **recipes**: reuse canonical validation capabilities
+- **telemetry**: isolate event-loop monitor lifecycle
+- **runtime**: clarify resilient connection ownership
+
+### Perf
+
+- **postgres**: skip the pool checkout probe inside a TTL

@@ -40,7 +40,7 @@ hygiene *args:
 # A clean checkout must provision the locked workspace before validation. In particular,
 # mypy follows imports into every supported optional integration, so validation needs the
 # same all-extras environment used by package and install checks.
-check: setup format-check lint typecheck test automation-check consumer-matrix-check publication-readiness-check media-taxonomy-check identity-vocabulary-check event-vocabulary-check identifier-vocabulary-check company-role-vocabulary-check build distribution-check install-check license-check secret-scan bump-preview && (hygiene "--base" "origin/main")
+check: setup format-check lint typecheck test public-api-check automation-check consumer-matrix-check publication-readiness-check media-taxonomy-check identity-vocabulary-check event-vocabulary-check identifier-vocabulary-check company-role-vocabulary-check build distribution-check install-check license-check secret-scan bump-preview && (hygiene "--base" "origin/main")
 
 format:
     uv run ruff format .
@@ -86,6 +86,16 @@ automation-check:
     actionlint .github/workflows/*.yml
     uv run python scripts/check-automation.py
 
+# Fails if a name in `common.__all__` or `common.agent_tools.__all__` breaks without the version bump
+# a breaking change needs (minor on 0.x), or if docs/public-api.json is out of date.
+public-api-check:
+    uv run python scripts/check-public-api.py
+
+# Re-record docs/public-api.json after a compatible API change. Refuses a breaking change
+# the version has not been bumped for.
+public-api-record:
+    uv run python scripts/check-public-api.py --write
+
 consumer-matrix-check:
     uv run python scripts/verify-consumer-compatibility.py
 
@@ -123,14 +133,17 @@ company-role-vocabulary-check:
 audit:
     uv run pip-audit
 
+# Exits 3 (NO_COMMITS_FOUND) and 21 (NO_COMMITS_TO_BUMP) mean nothing since the release tag needs a bump,
+# which is not a failure. Any other error, such as a missing tag for the current version, fails.
 bump-preview:
-    uv run cz bump --dry-run --changelog --yes --check-consistency
+    uv run cz --no-raise 3,21 bump --dry-run --changelog --yes --check-consistency
 
 # Update local version metadata and changelog only; do not commit, tag, push, or publish.
 # The wrapper keeps a hand-written `## Unreleased` section as `### Release notes` under the new version.
 bump:
     uv run python scripts/bump_keeping_release_notes.py
     uv lock
+    uv run python scripts/check-public-api.py --write
 
 release-dry-run: check
     bash scripts/release-dry-run.sh

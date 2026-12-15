@@ -46,8 +46,11 @@ groovemap-agent-tools = { git = "https://github.com/groovemap-music/python-libra
 ```
 
 Replace `<version>` with the version in this repository's `pyproject.toml` and `<commit-sha>`
-with the full commit hash to pin. Run `uv lock` to record the resolved commit, then import from
-`common`:
+with the full commit hash to pin. uv installs the version the pinned commit declares and does not
+enforce `==<version>` against a git source, so when you move `<commit-sha>`, set `<version>` to the
+version at that commit and read the `uv.lock` version change: a new minor version on 0.x means the
+public API broke (see the [release policy](docs/compatibility-and-releases.md#breaking-changes-carry-their-version-bump)).
+Run `uv lock` to record the resolved commit, then import from `common`:
 
 ```python
 from common import setup_logging
@@ -99,10 +102,10 @@ body.
 | --- | --- |
 | Discover and provision | `just` / `just default` lists recipes; `just setup` installs the locked workspace and all supported extras, and fetches the pinned publication-hygiene script |
 | Repair and local feedback | `just format` applies formatting and safe lint fixes; `just test-integration` exercises the live RabbitMQ integration path |
-| Complete pre-merge gate | `just check` runs `setup`, then composes `format-check`, `lint`, `typecheck`, `test`, `automation-check`, `consumer-matrix-check`, `publication-readiness-check`, `media-taxonomy-check`, `identity-vocabulary-check`, `event-vocabulary-check`, `identifier-vocabulary-check`, `company-role-vocabulary-check`, `build`, `distribution-check`, `install-check`, `license-check`, `secret-scan`, `bump-preview`, and `hygiene --base origin/main` |
+| Complete pre-merge gate | `just check` runs `setup`, then composes `format-check`, `lint`, `typecheck`, `test`, `public-api-check`, `automation-check`, `consumer-matrix-check`, `publication-readiness-check`, `media-taxonomy-check`, `identity-vocabulary-check`, `event-vocabulary-check`, `identifier-vocabulary-check`, `company-role-vocabulary-check`, `build`, `distribution-check`, `install-check`, `license-check`, `secret-scan`, `bump-preview`, and `hygiene --base origin/main` |
 | CI capability aliases | `just coverage` delegates to `test`; the other individual check dependencies are supported for focused CI or developer diagnosis |
 | Network and release rehearsal | `just audit` queries vulnerability data; `just release-dry-run` adds checksums, an SBOM, notices, and provenance after `check`; `just publication-readiness` adds `audit` and the final attestation |
-| Approved version maintenance | `just bump` updates local version metadata, changelog, and lock data only |
+| Version and API maintenance | `just bump` updates local version metadata, changelog, lock data, and the recorded public API (`docs/public-api.json`) only; `just public-api-record` re-records the public API after a compatible change. A change that breaks a public name runs `just bump` in the same change ([policy](docs/compatibility-and-releases.md#breaking-changes-carry-their-version-bump)) |
 
 `hygiene` is a repository extension: the recipe from automation's
 [Run publication hygiene locally](https://github.com/groovemap-music/automation/blob/main/docs/interfaces.md#run-publication-hygiene-locally),
