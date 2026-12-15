@@ -135,8 +135,11 @@ audit:
 
 # Exits 3 (NO_COMMITS_FOUND) and 21 (NO_COMMITS_TO_BUMP) mean nothing since the release tag needs a bump,
 # which is not a failure. Any other error, such as a missing tag for the current version, fails.
+# It also fails when a commit since the last release tag is marked breaking (`!` or a
+# `BREAKING CHANGE:` footer) and the version has not taken the bump that break needs.
 bump-preview:
     uv run cz --no-raise 3,21 bump --dry-run --changelog --yes --check-consistency
+    uv run python scripts/check-breaking-change-bump.py
 
 # Update local version metadata and changelog only; do not commit, tag, push, or publish.
 # The wrapper keeps a hand-written `## Unreleased` section as `### Release notes` under the new version.
