@@ -1,0 +1,926 @@
+{
+  "modules": {
+    "common": {
+      "AliasRef": {
+        "kind": "class",
+        "members": {
+          "entity_kind": {
+            "kind": "attribute"
+          },
+          "external_id": {
+            "kind": "attribute"
+          },
+          "provider": {
+            "kind": "attribute"
+          }
+        },
+        "signature": "(provider, entity_kind, external_id)"
+      },
+      "AsyncBatchEngine": {
+        "kind": "class",
+        "members": {
+          "flush": {
+            "kind": "method",
+            "signature": "(self, key)"
+          },
+          "flush_all": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "run_periodic": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "shutdown": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "snapshot": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "submit": {
+            "kind": "method",
+            "signature": "(self, key, payload, delivery, *, span_context=...)"
+          }
+        },
+        "signature": "(keys, *, policy, sink, classifier, observer)"
+      },
+      "AsyncPostgreSQLPool": {
+        "kind": "class",
+        "members": {
+          "close": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "connection": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "initialize": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "pool_stats": {
+            "kind": "method",
+            "signature": "(self)"
+          }
+        },
+        "signature": "(connection_params, max_connections=..., min_connections=..., max_retries=..., health_check_interval=..., checkout_probe_ttl=..., idle_timeout=..., max_lifetime=..., pool_name=...)"
+      },
+      "AsyncResilientConnection": {
+        "kind": "class",
+        "members": {
+          "close": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "get_connection": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "note_borrower_error": {
+            "kind": "method",
+            "signature": "(self)"
+          }
+        },
+        "signature": "(connection_factory, connection_test, circuit_breaker=..., backoff=..., max_retries=..., name=..., health_check_ttl=..., unhealthy_threshold=..., close_grace_period=..., reconnect_cooldown=..., system=..., probe_timeout=...)"
+      },
+      "AsyncResilientNeo4jDriver": {
+        "kind": "class",
+        "members": {
+          "busy_progress_window": {
+            "kind": "attribute"
+          },
+          "close": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "get_connection": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "note_borrower_error": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "session": {
+            "kind": "method",
+            "signature": "(self, **kwargs)"
+          }
+        },
+        "signature": "(uri, auth, max_retries=..., busy_progress_window=..., **driver_kwargs)"
+      },
+      "AsyncResilientPostgreSQL": {
+        "kind": "class",
+        "members": {
+          "close": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "get_connection": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "note_borrower_error": {
+            "kind": "method",
+            "signature": "(self)"
+          }
+        },
+        "signature": "(connection_params, max_retries=...)"
+      },
+      "AsyncResilientRabbitMQ": {
+        "kind": "class",
+        "members": {
+          "add_reconnect_callback": {
+            "kind": "method",
+            "signature": "(self, callback)"
+          },
+          "channel": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "close": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "connect": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "publish": {
+            "kind": "method",
+            "signature": "(self, message, routing_key, *, exchange=...)"
+          },
+          "remove_reconnect_callback": {
+            "kind": "method",
+            "signature": "(self, callback)"
+          }
+        },
+        "signature": "(connection_url, max_retries=..., heartbeat=..., connection_attempts=..., retry_delay=...)"
+      },
+      "BatchItemResult": {
+        "kind": "class",
+        "members": {},
+        "signature": "(settlement, outcome)"
+      },
+      "BatchObserver": {
+        "kind": "class",
+        "members": {
+          "consume": {
+            "kind": "method",
+            "signature": "(self, destination, headers)"
+          },
+          "flush": {
+            "kind": "method",
+            "signature": "(self, key, size, links)"
+          },
+          "retry": {
+            "kind": "method",
+            "signature": "(self, *, key, kind, attempt, delay_s, span)"
+          },
+          "settled": {
+            "kind": "method",
+            "signature": "(self, *, entity, result, duration_s, span)"
+          }
+        },
+        "signature": "(*args, **kwargs)"
+      },
+      "BatchPolicy": {
+        "kind": "class",
+        "members": {
+          "max_hold_s": {
+            "kind": "attribute"
+          },
+          "max_requeues": {
+            "kind": "attribute"
+          },
+          "max_write_s": {
+            "kind": "attribute"
+          }
+        },
+        "signature": "(batch_size, flush_interval_s, max_pending, max_concurrent_flushes, min_batch_size, backoff_initial_s, backoff_max_s, backoff_multiplier, max_drain_retries, max_poison_retries, max_hold_s=..., max_requeues=..., max_write_s=...)"
+      },
+      "BatchSink": {
+        "kind": "class",
+        "members": {
+          "write": {
+            "kind": "method",
+            "signature": "(self, key, payloads)"
+          }
+        },
+        "signature": "(*args, **kwargs)"
+      },
+      "CircuitBreaker": {
+        "kind": "class",
+        "members": {
+          "call": {
+            "kind": "method",
+            "signature": "(self, func, *args, **kwargs)"
+          },
+          "call_async": {
+            "kind": "method",
+            "signature": "(self, func, *args, **kwargs)"
+          }
+        },
+        "signature": "(config)"
+      },
+      "CircuitBreakerConfig": {
+        "kind": "class",
+        "members": {
+          "expected_exception": {
+            "kind": "class"
+          },
+          "failure_threshold": {
+            "kind": "attribute"
+          },
+          "name": {
+            "kind": "attribute"
+          },
+          "recovery_timeout": {
+            "kind": "attribute"
+          },
+          "system": {
+            "kind": "attribute"
+          }
+        },
+        "signature": "(failure_threshold=..., recovery_timeout=..., expected_exception=..., name=..., system=...)"
+      },
+      "CircuitOpenError": {
+        "kind": "class",
+        "members": {},
+        "signature": null
+      },
+      "CircuitState": {
+        "kind": "class",
+        "members": {
+          "CLOSED": {
+            "kind": "attribute"
+          },
+          "HALF_OPEN": {
+            "kind": "attribute"
+          },
+          "OPEN": {
+            "kind": "attribute"
+          }
+        },
+        "signature": "(*values)"
+      },
+      "ConnectionEstablishmentError": {
+        "kind": "class",
+        "members": {},
+        "signature": null
+      },
+      "DEFAULT_MAX_REQUEUES": {
+        "kind": "value",
+        "type": "int"
+      },
+      "DatabaseUnavailableError": {
+        "kind": "class",
+        "members": {},
+        "signature": null
+      },
+      "Delivery": {
+        "kind": "class",
+        "members": {
+          "ack": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "nack": {
+            "kind": "method",
+            "signature": "(self, *, requeue)"
+          }
+        },
+        "signature": "(*args, **kwargs)"
+      },
+      "DeliveryObserver": {
+        "kind": "class",
+        "members": {
+          "consume": {
+            "kind": "method",
+            "signature": "(self, destination, headers)"
+          },
+          "settled": {
+            "kind": "method",
+            "signature": "(self, *, entity, result, duration_s, span)"
+          }
+        },
+        "signature": "(*args, **kwargs)"
+      },
+      "DeliveryResult": {
+        "kind": "class",
+        "members": {
+          "error_type": {
+            "kind": "attribute"
+          }
+        },
+        "signature": "(settlement, outcome, error_type=...)"
+      },
+      "Event": {
+        "kind": "class",
+        "members": {
+          "consent_purposes": {
+            "kind": "attribute"
+          },
+          "event_id": {
+            "kind": "attribute"
+          },
+          "event_type": {
+            "kind": "attribute"
+          },
+          "feature_version": {
+            "kind": "attribute"
+          },
+          "from_mapping": {
+            "kind": "method",
+            "signature": "(document)"
+          },
+          "idempotency_key": {
+            "kind": "attribute"
+          },
+          "model_version": {
+            "kind": "attribute"
+          },
+          "occurred_at": {
+            "kind": "attribute"
+          },
+          "payload": {
+            "kind": "attribute"
+          },
+          "producer": {
+            "kind": "attribute"
+          },
+          "recorded_at": {
+            "kind": "attribute"
+          },
+          "schema_version": {
+            "kind": "attribute"
+          },
+          "session_id": {
+            "kind": "attribute"
+          },
+          "subject_id": {
+            "kind": "attribute"
+          },
+          "to_row": {
+            "kind": "method",
+            "signature": "(self)"
+          }
+        },
+        "signature": "(event_id, event_type, schema_version, subject_id, session_id, occurred_at, recorded_at, producer, consent_purposes, model_version, feature_version, idempotency_key, payload=...)"
+      },
+      "EventValidationError": {
+        "kind": "class",
+        "members": {},
+        "signature": "(field_name, message)"
+      },
+      "ExponentialBackoff": {
+        "kind": "class",
+        "members": {
+          "get_delay": {
+            "kind": "method",
+            "signature": "(self, retry_count)"
+          }
+        },
+        "signature": "(initial_delay=..., max_delay=..., exponential_base=..., jitter=...)"
+      },
+      "FailureClassifier": {
+        "kind": "class",
+        "members": {},
+        "signature": "(*args, **kwargs)"
+      },
+      "FailureKind": {
+        "kind": "class",
+        "members": {
+          "DETERMINISTIC": {
+            "kind": "attribute"
+          },
+          "TRANSIENT": {
+            "kind": "attribute"
+          }
+        },
+        "signature": "(*values)"
+      },
+      "HealthServer": {
+        "kind": "class",
+        "members": {
+          "daemon_threads": {
+            "kind": "attribute"
+          },
+          "get_health_data": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "start_background": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "stop": {
+            "kind": "method",
+            "signature": "(self)"
+          }
+        },
+        "signature": "(port, health_func, metrics_enabled=...)"
+      },
+      "IdentifierValidationError": {
+        "kind": "class",
+        "members": {},
+        "signature": "(field_name, message)"
+      },
+      "Impression": {
+        "kind": "class",
+        "members": {
+          "candidate_set_id": {
+            "kind": "attribute"
+          },
+          "consent_purposes": {
+            "kind": "attribute"
+          },
+          "from_mapping": {
+            "kind": "method",
+            "signature": "(document)"
+          },
+          "impression_id": {
+            "kind": "attribute"
+          },
+          "item_id": {
+            "kind": "attribute"
+          },
+          "occurred_at": {
+            "kind": "attribute"
+          },
+          "policy_id": {
+            "kind": "attribute"
+          },
+          "position": {
+            "kind": "attribute"
+          },
+          "propensity": {
+            "kind": "attribute"
+          },
+          "recorded_at": {
+            "kind": "attribute"
+          },
+          "request_id": {
+            "kind": "attribute"
+          },
+          "score": {
+            "kind": "attribute"
+          },
+          "subject_id": {
+            "kind": "attribute"
+          },
+          "surface": {
+            "kind": "attribute"
+          },
+          "to_row": {
+            "kind": "method",
+            "signature": "(self)"
+          }
+        },
+        "signature": "(impression_id, subject_id, surface, policy_id, candidate_set_id, position, item_id, score, propensity, request_id, occurred_at, recorded_at=..., consent_purposes=...)"
+      },
+      "MIN_PACED_WAIT_S": {
+        "kind": "value",
+        "type": "float"
+      },
+      "OutageBackoff": {
+        "kind": "class",
+        "members": {
+          "consecutive_failures": {
+            "kind": "property"
+          },
+          "next_delay": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "reset": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "wait": {
+            "kind": "method",
+            "signature": "(self)"
+          }
+        },
+        "signature": "(name, initial_delay=..., max_delay=..., multiplier=...)"
+      },
+      "PostgreSQLFailureClassifier": {
+        "kind": "class",
+        "members": {},
+        "signature": "()"
+      },
+      "ResilientConnection": {
+        "kind": "class",
+        "members": {
+          "close": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "get_connection": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "note_borrower_error": {
+            "kind": "method",
+            "signature": "(self)"
+          }
+        },
+        "signature": "(connection_factory, connection_test, circuit_breaker=..., backoff=..., max_retries=..., name=..., system=..., health_check_ttl=...)"
+      },
+      "ResilientNeo4jDriver": {
+        "kind": "class",
+        "members": {
+          "close": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "get_connection": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "note_borrower_error": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "session": {
+            "kind": "method",
+            "signature": "(self, **kwargs)"
+          }
+        },
+        "signature": "(uri, auth, max_retries=..., **driver_kwargs)"
+      },
+      "ResilientRabbitMQConnection": {
+        "kind": "class",
+        "members": {
+          "channel": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "close": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "get_connection": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "note_borrower_error": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "publish": {
+            "kind": "method",
+            "signature": "(self, routing_key, body, *, exchange=..., properties=..., mandatory=...)"
+          }
+        },
+        "signature": "(connection_url, max_retries=..., heartbeat=..., blocked_connection_timeout=...)"
+      },
+      "Settlement": {
+        "kind": "class",
+        "members": {
+          "ACK": {
+            "kind": "attribute"
+          },
+          "DEFER": {
+            "kind": "attribute"
+          },
+          "REJECT": {
+            "kind": "attribute"
+          },
+          "REQUEUE": {
+            "kind": "attribute"
+          }
+        },
+        "signature": "(*values)"
+      },
+      "WriteAdmission": {
+        "kind": "class",
+        "members": {
+          "drain": {
+            "kind": "method",
+            "signature": "(self, *, timeout)"
+          },
+          "handler": {
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "slot": {
+            "kind": "method",
+            "signature": "(self)"
+          }
+        },
+        "signature": "(capacity)"
+      },
+      "alias_identifier_types": {
+        "kind": "function",
+        "signature": "()"
+      },
+      "alias_refs_for_release": {
+        "kind": "function",
+        "signature": "(block, entity_kind=...)"
+      },
+      "alias_sources": {
+        "kind": "function",
+        "signature": "()"
+      },
+      "async_resilient_connection": {
+        "kind": "function",
+        "signature": "(connection_manager)"
+      },
+      "attach_aliases": {
+        "kind": "function",
+        "signature": "(conn, mapping, *, source=..., confidence=...)"
+      },
+      "broker_handouts": {
+        "kind": "function",
+        "signature": "(delivery)"
+      },
+      "catalog_kinds": {
+        "kind": "function",
+        "signature": "()"
+      },
+      "company_role_categories": {
+        "kind": "function",
+        "signature": "()"
+      },
+      "consent_purposes": {
+        "kind": "function",
+        "signature": "()"
+      },
+      "describe_exception": {
+        "kind": "function",
+        "signature": "(exc)"
+      },
+      "entity_kinds": {
+        "kind": "function",
+        "signature": "()"
+      },
+      "event_types": {
+        "kind": "function",
+        "signature": "()"
+      },
+      "execute_sql": {
+        "kind": "function",
+        "signature": "(cursor, query, params=...)"
+      },
+      "extract_context": {
+        "kind": "function",
+        "signature": "(headers)"
+      },
+      "families_of": {
+        "kind": "function",
+        "signature": "(media_block)"
+      },
+      "family_ids": {
+        "kind": "function",
+        "signature": "()"
+      },
+      "flatten_descriptions": {
+        "kind": "function",
+        "signature": "(descriptions)"
+      },
+      "flush_span": {
+        "kind": "function",
+        "signature": "(store, entity, links=...)"
+      },
+      "get_meter": {
+        "kind": "function",
+        "signature": "(name, version=...)"
+      },
+      "get_tracer": {
+        "kind": "function",
+        "signature": "(name, version=...)"
+      },
+      "identifier_types": {
+        "kind": "function",
+        "signature": "()"
+      },
+      "inject_headers": {
+        "kind": "function",
+        "signature": "(headers)"
+      },
+      "instrument_fastapi_app": {
+        "kind": "function",
+        "signature": "(app, *, excluded_urls=...)"
+      },
+      "instrument_httpx": {
+        "kind": "function",
+        "signature": "(client=...)"
+      },
+      "is_db_profiling": {
+        "kind": "function",
+        "signature": "()"
+      },
+      "is_debug": {
+        "kind": "function",
+        "signature": "()"
+      },
+      "is_valid_alias_source": {
+        "kind": "function",
+        "signature": "(source)"
+      },
+      "is_valid_entity_kind": {
+        "kind": "function",
+        "signature": "(entity_kind)"
+      },
+      "is_valid_event_type": {
+        "kind": "function",
+        "signature": "(event_type)"
+      },
+      "is_valid_provider": {
+        "kind": "function",
+        "signature": "(provider)"
+      },
+      "legacy_format_names_to_media": {
+        "kind": "function",
+        "signature": "(names)"
+      },
+      "log_cypher_query": {
+        "kind": "function",
+        "signature": "(cypher, params)"
+      },
+      "log_sql_query": {
+        "kind": "function",
+        "signature": "(query, params, cursor)"
+      },
+      "map_discogs_formats": {
+        "kind": "function",
+        "signature": "(formats)"
+      },
+      "map_musicbrainz_release": {
+        "kind": "function",
+        "signature": "(release)"
+      },
+      "medium_ids": {
+        "kind": "function",
+        "signature": "()"
+      },
+      "medium_label": {
+        "kind": "function",
+        "signature": "(medium_id)"
+      },
+      "neo4j_security_kwargs": {
+        "kind": "function",
+        "signature": "()"
+      },
+      "new_event": {
+        "kind": "function",
+        "signature": "(*, event_type, subject_id, producer, consent_purposes, idempotency_key, payload=..., occurred_at=..., session_id=..., model_version=..., feature_version=...)"
+      },
+      "new_id": {
+        "kind": "function",
+        "signature": "()"
+      },
+      "new_impression": {
+        "kind": "function",
+        "signature": "(*, subject_id, surface, policy_id, candidate_set_id, position, item_id, score, propensity, request_id, consent_purposes, occurred_at=...)"
+      },
+      "normalize_record": {
+        "kind": "function",
+        "signature": "(data_type, data)"
+      },
+      "parse_postgres_host_port": {
+        "kind": "function",
+        "signature": "(value, default_port=...)"
+      },
+      "payload_schema_for": {
+        "kind": "function",
+        "signature": "(event_type)"
+      },
+      "process_message_with_retry": {
+        "kind": "function",
+        "signature": "(message, handler, max_retries=..., backoff=..., requeue_on_error=...)"
+      },
+      "providers": {
+        "kind": "function",
+        "signature": "()"
+      },
+      "requeue_or_dead_letter": {
+        "kind": "function",
+        "signature": "(delivery, *, max_requeues=...)"
+      },
+      "resilient_connection": {
+        "kind": "function",
+        "signature": "(connection_manager)"
+      },
+      "resolve_aliases": {
+        "kind": "function",
+        "signature": "(conn, refs, *, source=..., confidence=...)"
+      },
+      "run_delivery": {
+        "kind": "function",
+        "signature": "(delivery, operation, *, classifier, observer, destination, entity, headers=..., wait_before_requeue=..., max_requeues=...)"
+      },
+      "setup_logging": {
+        "kind": "function",
+        "signature": "(service_name, level=..., log_file=...)"
+      },
+      "setup_telemetry": {
+        "kind": "function",
+        "signature": "(service_name, *, service_version=...)"
+      },
+      "shutdown_telemetry": {
+        "kind": "function",
+        "signature": "(timeout_s=...)"
+      },
+      "start_event_loop_monitor": {
+        "kind": "function",
+        "signature": "(interval_s=...)"
+      },
+      "surfaces": {
+        "kind": "function",
+        "signature": "()"
+      },
+      "validate_companies_block": {
+        "kind": "function",
+        "signature": "(block)"
+      },
+      "validate_event": {
+        "kind": "function",
+        "signature": "(document)"
+      },
+      "validate_identifiers_block": {
+        "kind": "function",
+        "signature": "(block)"
+      },
+      "validate_impression": {
+        "kind": "function",
+        "signature": "(document)"
+      },
+      "valkey_key": {
+        "kind": "function",
+        "signature": "(*parts)"
+      },
+      "valkey_pattern": {
+        "kind": "function",
+        "signature": "(pattern)"
+      },
+      "with_async_neo4j_retry": {
+        "kind": "function",
+        "signature": "(func, max_retries=..., backoff=...)"
+      },
+      "with_neo4j_retry": {
+        "kind": "function",
+        "signature": "(func, max_retries=..., backoff=...)"
+      }
+    },
+    "common.agent_tools": {
+      "find_path": {
+        "kind": "function",
+        "signature": "(*, driver, from_name, from_type, to_name, to_type, max_depth=..., resolve_name, find_shortest_path_fn, from_label_id=..., to_label_id=..., resolve_label_id=...)"
+      },
+      "get_artist_details": {
+        "kind": "function",
+        "signature": "(*, driver, name, handler)"
+      },
+      "get_collaborators": {
+        "kind": "function",
+        "signature": "(*, driver, artist_id, limit, collaborators_fn)"
+      },
+      "get_genre_details": {
+        "kind": "function",
+        "signature": "(*, driver, name, handler)"
+      },
+      "get_genre_tree": {
+        "kind": "function",
+        "signature": "(*, driver, tree_fn)"
+      },
+      "get_graph_stats": {
+        "kind": "function",
+        "signature": "(*, driver, stats_fn)"
+      },
+      "get_label_details": {
+        "kind": "function",
+        "signature": "(*, driver, name, handler)"
+      },
+      "get_release_details": {
+        "kind": "function",
+        "signature": "(*, driver, name, handler)"
+      },
+      "get_style_details": {
+        "kind": "function",
+        "signature": "(*, driver, name, handler)"
+      },
+      "get_trends": {
+        "kind": "function",
+        "signature": "(*, driver, entity_type, name, handler)"
+      },
+      "media_of": {
+        "kind": "function",
+        "signature": "(release)"
+      },
+      "search": {
+        "kind": "function",
+        "signature": "(*, pool, valkey, q, types, genres, year_min, year_max, limit, offset, search_fn, media=...)"
+      },
+      "validate_media_filter": {
+        "kind": "function",
+        "signature": "(media)"
+      }
+    }
+  },
+  "schema_version": 1,
+  "version": "0.1.0"
+}

@@ -28,10 +28,13 @@ Implementation submodules, leading-underscore helpers, deployment policy, consum
 resolver implementations, and application behavior are outside this promise. Deprecations should
 be documented for at least one minor release before removal when practical.
 
-No version has been released or tagged yet, so consumers pin an immutable commit together with
+No version has been published or tagged yet, so consumers pin an immutable commit together with
 the exact version (`groovemap-runtime==<version>`), as shown in the
-[README](../README.md#use-the-libraries-in-a-service). Once releases exist, pin a released
-version; a commit pin is then only for validating an unreleased migration. Local development
+[README](../README.md#use-the-libraries-in-a-service). The version is what tells a consumer that
+two commits differ incompatibly, so it moves with every breaking change (see
+[Breaking changes carry their version bump](#breaking-changes-carry-their-version-bump)).
+Once releases exist, pin a released version; a commit pin is then only for validating an
+unreleased migration. Local development
 linking belongs in an explicit uv source and must never place credentials in dependency URLs,
 manifests, lockfiles, Docker arguments, or image layers.
 
@@ -44,7 +47,8 @@ keeps both versions synchronized.
 2. Run `just audit` and `just release-dry-run` against the reviewed source. The dry-run recipe
    depends on the complete `check` graph, then records checksums, a CycloneDX SBOM, third-party
    notices, and commit-bound local provenance for its validated build in ignored `dist/` output.
-3. With separate approval, run `just bump` to update local version metadata and the changelog.
+3. Run `just bump` to update local version metadata, the changelog, and the recorded public API
+   (`docs/public-api.json`). A breaking change has already done this in its own change.
 4. Review and merge the version change.
 5. With separate release approval, create the annotated `v$version` tag from the reviewed commit.
 6. Build both distributions from that tag and publish through an approved OIDC trusted publisher
@@ -54,14 +58,57 @@ keeps both versions synchronized.
 until a separately approved package release enables it. Package publication, Git tags, pushes,
 and repository visibility changes always require their own approval.
 
-A version bump is a coordinated step, not a per-change one. Every consumer in the compatibility
-matrix requires an exact version (`groovemap-runtime==<version>`) alongside its immutable commit
-pin, so raising the version here makes those requirements unsatisfiable until each consumer
-raises its pin in the same wave. The consumer-matrix rehearsal proves it: a bump landed on its
-own fails every consumer's `install-check` with `no version of groovemap-runtime==<old version>`.
-Feature work therefore records itself under `## Unreleased` in the changelog and leaves both
-versions alone. Commitizen rewrites that section from the conventional commit subjects when the
-coordinated release runs `just bump`, so it is never hand-maintained past a release.
+## Breaking changes carry their version bump
+
+Consumers pin an immutable commit together with an exact version, so the version is the only
+signal a consumer gets that the commit it is moving to is incompatible. If a public name breaks
+and the version stays the same, two commits claim one version and disagree: a consumer pinned at
+an older 0.1.0 commit that moved to a later one got
+`TypeError: search() got an unexpected keyword argument 'redis'`, still asking for `==0.1.0`.
+Version 0.2.0 carries the breaking changes made while the version stood at 0.1.0.
+
+So a change that breaks a name in `common.__all__` or `common.agent_tools.__all__` runs
+`just bump` in the same change. On 0.x that raises the minor version (`major_version_zero`);
+from 1.0 it raises the major version. The bump also rewrites the changelog from the commit
+subjects, keeping hand-written `## Unreleased` notes under the new version, and re-records the
+public API.
+
+`just public-api-check`, part of `just check`, enforces this. `docs/public-api.json` records the
+version and, for every exported name, its kind, the parameters each callable accepts (name, kind,
+and whether it has a default), and the public members of each class. The check fails when:
+
+- the code breaks the recorded surface (a name, class member, or keyword argument removed, a
+  positional parameter moved, a new required parameter, `*args` or `**kwargs` dropped, a kind or
+  value type changed) and the version has not taken the bump above;
+- the recording is out of date for any other reason. A compatible change to the surface, such as
+  a new name or a new optional parameter, re-records it with `just public-api-record` and commits
+  the result, so the recording always lists everything a commit at that version offered.
+
+The check does not compare annotations, return shapes, default values, or behavior. Those remain
+the reviewer's call; when one of them breaks a caller, mark the commit `!` and run `just bump`
+the same way. Compatible changes record themselves under `## Unreleased` in the changelog and
+leave both versions alone.
+
+Raising the version does not break a consumer in place: it keeps the commit it pins. A consumer
+that moves its commit pin past the bump raises its version requirement in the same change, which
+is where it reads the breaking entries in the changelog. Moving the consumers in the compatibility
+matrix to a new version is one coordinated wave in those repositories, and tagging and publishing
+a version still need their own approval.
+
+Each bump gets its annotated `v$version` tag at merge, on the bump commit as it lands on `main`.
+Commitizen finds the previous release by that tag, so until it exists `just bump-preview`, and
+with it `just check`, fails with `No tag found to do an incremental changelog`. Right after a
+release no commit needs a bump yet; `bump-preview` treats that result (Commitizen exit 3,
+`NO_COMMITS_FOUND`, or 21, `NO_COMMITS_TO_BUMP`) as a pass. Tags stay local: only the release
+owner pushes a tag, as part of an approved release.
+
+The exact version requirement documents intent; uv does not enforce it against a git source.
+With `groovemap-runtime` in `[tool.uv.sources]`, uv drops the `==<version>` specifier (and any
+`constraint-dependencies` entry for it) and installs whatever version the pinned commit declares.
+Checked with uv 0.12.1: a project asking for `==0.1.0` at a 0.2.0 commit resolves and installs
+0.2.0 without a warning. The version therefore reaches a consumer through its `uv.lock`, whose
+`version` line changes when the commit pin crosses a bump, and through the installed distribution
+metadata, so that diff is the signal to review.
 
 Commitizen's changelog starts at `changelog_start_rev`, the commit before the monorepo
 extraction. This repository inherited the monorepo's full history, so an unscoped changelog

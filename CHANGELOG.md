@@ -18,13 +18,13 @@ project uses [Semantic Versioning](https://semver.org/).
   (the same value). The old name `orjson_serializer` still works. A service that needs orjson
   for its own code must now declare it itself; services that only had it through this library
   can drop their `pip-audit` ignores for these advisories once they pin a revision that includes this
-  change. The version is not bumped here; the release owner tags it.
+  change.
 
 - Extend the `groovemap.runtime.event_loop.lag` bucket boundaries down to 0.1 ms, so a healthy loop's sub-millisecond
   scheduling jitter is resolved instead of falling in the first 1 ms bucket. The histogram already declared seconds-scale
   boundaries (1 ms to 5 s); the upper end and the metric name and unit are unchanged. Helper
   `telemetry.create_event_loop_lag_histogram` declares the instrument. Dashboards that read this series without
-  hard-coded `le` values are unaffected. The version is not bumped here; the release owner tags it.
+  hard-coded `le` values are unaffected.
 
 - Fix the duration histograms in `common.runtime_metrics` using OpenTelemetry's millisecond-scale default
   buckets for values recorded in seconds. `db.client.operation.duration`, `messaging.client.operation.duration`
@@ -32,15 +32,14 @@ project uses [Semantic Versioning](https://semver.org/).
   so a 30 ms operation lands in the 0.05 s bucket instead of the first 0-5 bucket. Metric names and units are
   unchanged, and the boundaries are the same as catalog-api's `db.client.operation.duration`. Dashboards that
   read these series without hard-coded `le` values are unaffected. The boundaries are advisory: an
-  OpenTelemetry SDK that ignores `explicit_bucket_boundaries_advisory` keeps the defaults. The version is not
-  bumped here; the release owner tags it.
+  OpenTelemetry SDK that ignores `explicit_bucket_boundaries_advisory` keeps the defaults..
 
 - Add optional `from_label_id` / `to_label_id` to `common.agent_tools.find_path`, with a new optional
   `resolve_label_id(driver, label_id)` callable. When an id is set and that end's type is `label`,
   the end resolves by id, so a label whose name is shared can be picked exactly. Ids on non-label
   ends are ignored. Calls without ids are unchanged, and `ResolveNameFn` keeps its signature, so
   existing resolver closures keep working. An id on a label end without `resolve_label_id` raises
-  `ValueError`. The version is not bumped here; the release owner tags it.
+  `ValueError`.
 
 - Fix `AsyncBatchEngine` reporting a key complete while its records were on the broker. Deliveries
   returned at `max_hold_s` now count in `flush()` and `snapshot()["pending"]` until they are
