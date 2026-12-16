@@ -142,7 +142,7 @@ audit:
 
 # Preview the next version and changelog; fail on an unbumped breaking commit.
 bump-preview:
-    uv run cz --no-raise 3,21 bump --dry-run --changelog --yes --check-consistency
+    uv run python scripts/bump-preview.py
     uv run python scripts/check-breaking-change-bump.py
 
 # Bump version metadata and changelog locally; never commit, tag or push.

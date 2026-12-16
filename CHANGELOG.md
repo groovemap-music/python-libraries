@@ -5,7 +5,7 @@ All notable changes to the GrooveMap Python libraries will be documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project uses [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## v0.3.0 (2026-12-16)
 
 ### Release notes
 
@@ -65,6 +65,25 @@ project uses [Semantic Versioning](https://semver.org/).
   `enabled` and was running in plaintext will start using TLS, so its Neo4j must be reachable over
   encrypted Bolt (`bolt+s://` or `neo4j+s://`) with a certificate the system CAs trust, unless
   `NEO4J_TLS_VERIFY=false` is set deliberately. (`e5ec7e8`)
+
+### Feat
+
+- add the groovemap_runtime import name as an alias of common
+- **api**: put the documented Valkey and person-name helpers in the stable surface
+
+### Fix
+
+- **release**: let bump-preview pass for a bumped release that waits for its tag
+- **security**: replace vulnerable orjson with patched meteorjson (#31)
+- **ci**: regenerate lock with pinned fleet uv
+- **security**: replace vulnerable orjson with patched meteorjson
+- **just**: keep the verbatim hygiene recipe comment
+- **just**: give every recipe one complete short description
+- **config**: reject out-of-range Postgres ports and strip the host
+- **runtime**: name the extra when a lazy export's dependency is missing
+- **test**: make test-integration fail when a file ran no tests and document its real needs
+- **config**: parse NEO4J_TLS_ENABLED and NEO4J_TLS_VERIFY strictly
+- **release**: fail bump-preview when a breaking commit has not moved the version
 
 ## v0.2.0 (2026-12-14)
 

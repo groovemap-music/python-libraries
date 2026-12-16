@@ -205,12 +205,75 @@ def test_without_a_release_tag_there_is_nothing_to_compare(tmp_path: Path) -> No
     assert "No release tag is reachable from HEAD" in result.stdout
 
 
+def test_a_bumped_release_waiting_for_its_tag_passes(repository: Repository) -> None:
+    repository.commit("feat: add an optional limit to search()")
+    repository.set_version("0.2.0")
+    repository.commit("bump: version 0.1.0 → 0.2.0")
+
+    results = _run_bump_preview(repository.root)
+
+    assert [result.returncode for result in results] == [0, 0], results[-1].stderr
+    assert "release v0.2.0 pending tag" in results[0].stdout
+
+
+def test_a_merge_after_the_bump_still_passes(repository: Repository) -> None:
+    repository.commit("feat: add an optional limit to search()")
+    repository.set_version("0.2.0")
+    repository.commit("bump: version 0.1.0 → 0.2.0")
+    repository.git("switch", "--quiet", "--create", "side", "HEAD~1")
+    (repository.root / "side.txt").write_text("side\n")
+    repository.git("add", "-A")
+    repository.git("commit", "--quiet", "-m", "fix: close the pool on shutdown")
+    repository.git("switch", "--quiet", "main")
+    repository.git("merge", "--quiet", "--no-ff", "-m", "chore(merge): side", "side")
+
+    results = _run_bump_preview(repository.root)
+
+    assert "release v0.2.0 pending tag" in results[0].stdout
+
+
+def test_an_untagged_version_without_a_bump_commit_still_fails(repository: Repository) -> None:
+    repository.commit("feat: add an optional limit to search()")
+    repository.set_version("0.2.0")
+    repository.commit("chore: set the version by hand")
+
+    results = _run_bump_preview(repository.root)
+
+    assert "pending tag" not in results[0].stdout
+
+
+def test_a_commit_after_the_bump_still_fails(repository: Repository) -> None:
+    repository.set_version("0.2.0")
+    repository.commit("bump: version 0.1.0 → 0.2.0")
+    repository.commit("fix: close the pool on shutdown")
+
+    results = _run_bump_preview(repository.root)
+
+    assert "pending tag" not in results[0].stdout
+
+
+def test_a_bump_to_another_version_does_not_count(repository: Repository) -> None:
+    repository.set_version("0.3.0")
+    repository.commit("bump: version 0.1.0 → 0.2.0")
+
+    results = _run_bump_preview(repository.root)
+
+    assert "pending tag" not in results[0].stdout
+
+
+def test_without_any_release_tag_the_preview_is_unchanged(tmp_path: Path) -> None:
+    repository = _repository(tmp_path)
+    repository.set_version("0.1.0")
+    repository.commit("bump: version 0.0.1 → 0.1.0")
+
+    results = _run_bump_preview(repository.root)
+
+    assert "pending tag" not in results[0].stdout
+
+
 def test_bump_preview_runs_the_guard_inside_check() -> None:
     justfile = (ROOT / "Justfile").read_text()
     check_line = next(line for line in justfile.splitlines() if line.startswith("check: "))
 
     assert " bump-preview " in check_line
-    assert (
-        "bump-preview:\n    uv run cz --no-raise 3,21 bump --dry-run --changelog --yes --check-consistency\n    uv run python scripts/check-breaking-change-bump.py\n"
-        in justfile
-    )
+    assert "bump-preview:\n    uv run python scripts/bump-preview.py\n    uv run python scripts/check-breaking-change-bump.py\n" in justfile

@@ -211,4 +211,4 @@ def test_bump_re_records_the_surface_and_check_runs_the_guard() -> None:
 
     assert " public-api-check " in check_line
     assert "uv lock\n    uv run python scripts/check-public-api.py --write\n" in justfile
-    assert "uv run cz --no-raise 3,21 bump --dry-run --changelog --yes --check-consistency" in justfile
+    assert "uv run python scripts/bump-preview.py" in justfile
