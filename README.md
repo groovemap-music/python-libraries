@@ -63,7 +63,7 @@ before raising a pin.
 
 ## Valkey connection settings
 
-`common.config.get_valkey_url()` (alias `_build_valkey_url()`) reads `VALKEY_HOST`
+`common.get_valkey_url()` (alias `_build_valkey_url()`) reads `VALKEY_HOST`
 (default `localhost`), `VALKEY_PORT` (default `6379`), `VALKEY_PASSWORD`,
 `VALKEY_PASSWORD_FILE` and `VALKEY_DB` (default `0`, range `0..255`). It returns
 `valkey://` URLs, quotes passwords, and omits the authentication segment when no password is

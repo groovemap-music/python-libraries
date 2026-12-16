@@ -11,8 +11,8 @@ from an implementation module, when a name appears here.
 
 | Capability | Stable names |
 | --- | --- |
-| Configuration and logging | `neo4j_security_kwargs`, `parse_postgres_host_port`, `setup_logging`, `valkey_key`, `valkey_pattern` |
-| Data and diagnostics | `normalize_record`, `describe_exception` |
+| Configuration and logging | `neo4j_security_kwargs`, `parse_postgres_host_port`, `setup_logging`, `get_valkey_url`, `valkey_db`, `valkey_key`, `valkey_key_prefix`, `valkey_pattern` |
+| Data and diagnostics | `normalize_record`, `describe_exception`, `strip_person_name` |
 | Delivery lifecycle | `Settlement`, `FailureKind`, `DeliveryResult`, `Delivery`, `FailureClassifier`, `DeliveryObserver`, `WriteAdmission`, `run_delivery`, `DEFAULT_MAX_REQUEUES`, `MIN_PACED_WAIT_S`, `broker_handouts`, `requeue_or_dead_letter` |
 | Discogs batch lifecycle | `BatchItemResult`, `BatchPolicy`, `BatchSink`, `BatchObserver`, `AsyncBatchEngine` |
 | First-party events | `Event`, `Impression`, `EventValidationError`, `event_types`, `surfaces`, `consent_purposes`, `payload_schema_for`, `is_valid_event_type`, `validate_event`, `validate_impression`, `new_event`, `new_impression` |
@@ -248,7 +248,7 @@ base dependencies and would otherwise be missing a newly added one at runtime.
 
 The configuration helpers deliberately remain small:
 
-- `common.config.get_valkey_url()` (also reachable by its older private name
+- `common.get_valkey_url()` (also reachable by its older private name
   `_build_valkey_url()`, which services still import) reads `VALKEY_HOST`, `VALKEY_PORT`,
   `VALKEY_PASSWORD`, `VALKEY_PASSWORD_FILE` and `VALKEY_DB`. A nonempty
   `VALKEY_PASSWORD_FILE` path wins over `VALKEY_PASSWORD`, an unreadable file fails, and an

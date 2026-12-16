@@ -13,6 +13,10 @@ from packaging.version import Version
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_EXPORTS = {
+    "strip_person_name",
+    "valkey_key_prefix",
+    "valkey_db",
+    "get_valkey_url",
     "AliasRef",
     "AsyncBatchEngine",
     "AsyncPostgreSQLPool",

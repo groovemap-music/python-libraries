@@ -9,6 +9,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Release notes
 
+- `get_valkey_url`, `valkey_db`, `valkey_key_prefix` and `strip_person_name` are now part of the stable
+  `common` import surface (`common.__all__`), so they carry the compatibility promise in
+  `docs/runtime.md`. Services should import them as `from common import get_valkey_url, strip_person_name`.
+  The old module paths (`common.config`, `common.person_names`) keep working, and nothing is removed.
+  Both stores that share the person-name rule must still adopt `strip_person_name` in the same release.
+
 - `common.config.neo4j_security_kwargs()` now parses `NEO4J_TLS_ENABLED` and `NEO4J_TLS_VERIFY` strictly,
   like the `VALKEY_TLS*` flags. Before this, `NEO4J_TLS_ENABLED=on` (or any value other than
   `true`/`1`/`yes`) silently left Bolt in plaintext. Both flags now accept `true`/`1`/`yes`/`on` and
