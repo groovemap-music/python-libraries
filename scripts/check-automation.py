@@ -74,6 +74,7 @@ def validate_release() -> None:
             "attestations: write",
             "contents: read",
             "id-token: write",
+            "packages: write",
             f"groovemap-music/automation/.github/workflows/reusable-release.yml@{RELEASE_AUTOMATION_REVISION}",
             "repository-name: python-libraries",
             "setup-command: just setup",
