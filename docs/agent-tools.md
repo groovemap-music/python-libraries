@@ -28,6 +28,24 @@ dictionary response shapes; they do not open connections, read credentials, sele
 frameworks, or register API/MCP routes. Resolver implementations and application error policy
 remain consumer responsibilities.
 
+## Why the functions are thin, and how they report errors
+
+Each function exists to give `catalog-api` and `mcp-server` one named, keyword-only signature and
+one response shape, while the resolver stays the consumer's:
+
+- `get_graph_stats` returns the resolver's dictionary unchanged. It is a deliberate pass-through
+  so both consumers share one entry point.
+- `get_genre_tree`, `get_collaborators`, and `get_trends` wrap the resolver's list as
+  `{"genres": ...}`, `{"collaborators": ...}`, and `{"trends": ...}`.
+- The five entity getters share one helper that adds `_entity_type` to the stored fields.
+- `search` and `validate_media_filter` add media validation; `find_path` adds label-id resolution.
+
+One convention covers errors. A well-formed request that finds nothing returns
+`{"error": "<message>"}` (an unknown entity, an unresolved path end, no path, an unknown trends
+type). A malformed argument raises `ValueError` (an unknown media id, a label id without
+`resolve_label_id`). Callers handle the dictionary for "not found" and the exception for "wrong
+call".
+
 The package's submodules and helper type aliases are implementation details unless they are added
 to `common.agent_tools.__all__` and documented here.
 

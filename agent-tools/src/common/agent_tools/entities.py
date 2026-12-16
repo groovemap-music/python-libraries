@@ -14,6 +14,10 @@ HandlerFn = Callable[[Any, str], Awaitable[dict[str, Any] | None]]
 
 
 async def _entity_details(entity_type: str, *, driver: Any, name: str, handler: HandlerFn) -> dict[str, Any]:
+    """Fetch one entity and tag it; the five public getters differ only in ``entity_type``.
+
+    A missing entity is a normal answer, not a fault, so it returns ``{"error": ...}``.
+    """
     node = await handler(driver, name)
     if node is None:
         return {"error": f"{entity_type} '{name}' not found"}
