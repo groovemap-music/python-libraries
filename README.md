@@ -58,6 +58,13 @@ from common import setup_logging
 setup_logging("my-service")
 ```
 
+Keep both `[tool.uv.sources]` entries. `groovemap-runtime` and `groovemap-agent-tools` are not
+registered on PyPI or any other index, so the git source is the only place these names resolve.
+If a manifest loses an entry, or `pip` installs the pins without uv, the resolver looks the name
+up on PyPI: it fails today, and it would install whatever a stranger uploads under that name once
+one exists. Do not remove the sources, and do not add an index that serves these names, until
+the release owner publishes them under an approved release.
+
 No credentials are needed. Read [the compatibility policy](docs/compatibility-and-releases.md)
 before raising a pin.
 
