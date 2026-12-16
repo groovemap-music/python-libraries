@@ -70,7 +70,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/common"]
+packages = ["src/common", "src/groovemap_runtime"]
 
 [tool.hatch.build.targets.sdist]
 include = ["/LICENSE", "/README.md", "/src"]
@@ -93,7 +93,7 @@ select = ["ARG", "B", "C4", "E", "F", "I", "PLC", "PTH", "RUF", "S", "SIM", "T20
 ignore = ["B008", "C901", "E501", "S101"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["common"]
+known-first-party = ["common", "groovemap_runtime"]
 lines-after-imports = 2
 
 [tool.ruff.lint.per-file-ignores]
