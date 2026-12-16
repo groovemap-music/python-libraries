@@ -93,23 +93,6 @@ def _coerce_port(value: str | None, default_port: int) -> int:
         return default_port
 
 
-# Single boolean-parsing vocabulary for the whole module (matches the historical
-# CACHE_WARMING_ENABLED convention) so every "enable this feature" flag agrees on
-# what counts as truthy/falsey.
-_TRUTHY_TOKENS = ("true", "1", "yes")
-_FALSEY_TOKENS = ("false", "0", "no")
-
-
-def _is_truthy(value: str | None) -> bool:
-    """Return True when value is an explicit truthy token (permissive enable-flag parsing)."""
-    return (value or "").strip().lower() in _TRUTHY_TOKENS
-
-
-def _is_falsey(value: str | None) -> bool:
-    """Return True when value is an explicit falsey token (default-secure disable-flag parsing)."""
-    return (value or "").strip().lower() in _FALSEY_TOKENS
-
-
 def parse_postgres_host_port(value: str | None, default_port: int = 5432) -> tuple[str, int]:
     """Split a POSTGRES_HOST value into a (host, port) pair.
 
@@ -361,21 +344,17 @@ def neo4j_security_kwargs() -> dict[str, Any]:
     - enabled, verify (default)   -> encrypted=True + TrustSystemCAs() (verify cert vs system CAs)
     - enabled, verify disabled    -> encrypted=True + TrustAll() (encrypted, identity unverified)
 
-    NEO4J_TLS_ENABLED uses permissive truthy parsing ("true"/"1"/"yes", matching the
-    CACHE_WARMING_ENABLED convention elsewhere in this module) so an operator who spells
-    "enable" any of the usual ways actually enables TLS instead of silently staying plaintext.
-
-    NEO4J_TLS_VERIFY is security-critical and default-secure: verification stays ON unless
-    the value is an explicit falsey token ("false"/"0"/"no"). This avoids the fail-open bug
-    where an operator typing "1"/"yes"/"on" to mean "verify" would otherwise land on
-    TrustAll() (encrypted but MITM-able) instead of TrustSystemCAs().
+    Both flags are parsed with ``_strict_bool`` like the Valkey TLS flags: true/1/yes/on or
+    false/0/no/off (case-insensitive), unset or blank meaning the default (TLS off, verify on).
+    Any other value raises ``ValueError``, so a typo can neither leave Bolt in plaintext nor
+    turn certificate verification off by accident.
     """
     neo4j = import_module("neo4j")
 
-    if not _is_truthy(getenv("NEO4J_TLS_ENABLED", "false")):
+    if not _strict_bool("NEO4J_TLS_ENABLED", default=False):
         return {}
 
-    if not _is_falsey(getenv("NEO4J_TLS_VERIFY", "true")):
+    if _strict_bool("NEO4J_TLS_VERIFY", default=True):
         logger.info("🛡️ Neo4j Bolt TLS enabled (encrypted, verifying server certificate)")
         return {"encrypted": True, "trusted_certificates": neo4j.TrustSystemCAs()}
 
