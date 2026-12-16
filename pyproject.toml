@@ -21,6 +21,7 @@ classifiers = [
 license = "MIT"
 license-files = ["LICENSE"]
 dependencies = [
+    "meteorjson>=3.13.0,<4",
     "structlog>=26.1.0",
 ]
 
@@ -77,6 +78,9 @@ include = ["/LICENSE", "/README.md", "/src"]
 
 [tool.uv]
 exclude-newer = "7 days"
+# Security replacement for orjson PYSEC-2026-4403 through PYSEC-2026-4406.
+# Keep the default cooldown for every other dependency.
+exclude-newer-package = { meteorjson = "2026-12-10T00:00:00Z" }
 
 [tool.uv.workspace]
 members = ["agent-tools"]

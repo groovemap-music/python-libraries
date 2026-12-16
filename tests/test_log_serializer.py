@@ -1,4 +1,4 @@
-"""The JSON log serializer uses the standard library and writes what orjson used to write."""
+"""The JSON log serializer uses meteorjson and writes what orjson used to write."""
 
 from __future__ import annotations
 
@@ -123,7 +123,7 @@ def test_circular_reference_still_raises() -> None:
     cyclic: dict[str, Any] = {}
     cyclic["self"] = cyclic
 
-    with pytest.raises(ValueError, match="Circular reference"):
+    with pytest.raises(TypeError, match="Recursion limit"):
         json_serializer(cyclic)
 
 

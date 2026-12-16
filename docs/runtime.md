@@ -454,8 +454,8 @@ The configuration helpers deliberately remain small:
   `"environment":"development"` at whatever level `LOG_LEVEL` resolves to (`INFO` by default);
   that value is cosmetic and is not evidence of a debug-verbosity logging path. Verbosity is
   controlled exclusively by `LOG_LEVEL` (or the `level` argument).
-- Each record is serialized by `json_serializer` (older name `orjson_serializer`) with the
-  standard library `json`: compact, keys sorted, non-ASCII written as UTF-8, NaN and infinity as
+- Each record is serialized by `json_serializer` (older name `orjson_serializer`) with
+  meteorjson: compact, keys sorted, non-ASCII written as UTF-8, NaN and infinity as
   `null`, dates and times as ISO 8601, enums by value, dataclasses as objects, exceptions as
   `"Type: message"` and anything else by `str()`. The runtime does not depend on orjson.
 - `LOG_FILE` overrides the `log_file` argument when set to a path; `LOG_FILE=` (empty) disables
