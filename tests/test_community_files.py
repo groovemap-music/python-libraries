@@ -29,7 +29,7 @@ def test_contributing_guide_gives_the_setup_commands_in_order() -> None:
 
 
 def test_contributing_commands_exist_in_the_justfile() -> None:
-    recipes = set(re.findall(r"^([a-z][\w-]*)\b.*:", (ROOT / "justfile").read_text(), re.MULTILINE))
+    recipes = set(re.findall(r"^([a-z][\w-]*)\b.*:", (ROOT / "Justfile").read_text(), re.MULTILINE))
     assert {"setup", "check"} <= recipes
 
 
