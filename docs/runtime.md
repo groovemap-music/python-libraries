@@ -288,7 +288,8 @@ The configuration helpers deliberately remain small:
 - `parse_postgres_host_port(value, default_port=5432)` parses host, embedded-port, and IPv6
   forms without reading application settings.
 - `neo4j_security_kwargs()` maps `NEO4J_TLS_ENABLED` and `NEO4J_TLS_VERIFY` to Neo4j driver
-  security options. Verification defaults to enabled whenever TLS is enabled.
+  security options. Both accept true/1/yes/on or false/0/no/off; any other value raises
+  `ValueError`. Verification defaults to enabled whenever TLS is enabled.
 - `setup_logging(service_name, level=None, log_file=None)` configures JSON logs and binds
   `service` plus `ENVIRONMENT` context. These process deployment fields are added by every JSON
   writer, so records emitted from fresh threads and async tasks keep them even though request

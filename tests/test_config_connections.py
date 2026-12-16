@@ -252,7 +252,7 @@ def test_build_neo4j_uri(monkeypatch: pytest.MonkeyPatch, settings: dict[str, st
 # --- neo4j_security_kwargs ------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("enabled", [None, "", "false", "0", "no", "FALSE"])
+@pytest.mark.parametrize("enabled", [None, "", "false", "0", "no", "off", "FALSE"])
 def test_neo4j_tls_off_leaves_the_driver_defaults(monkeypatch: pytest.MonkeyPatch, enabled: str | None) -> None:
     if enabled is not None:
         monkeypatch.setenv("NEO4J_TLS_ENABLED", enabled)
@@ -261,7 +261,7 @@ def test_neo4j_tls_off_leaves_the_driver_defaults(monkeypatch: pytest.MonkeyPatc
     assert config.neo4j_security_kwargs() == {}
 
 
-@pytest.mark.parametrize("enabled", ["true", "1", "yes", "TRUE", "Yes", " true "])
+@pytest.mark.parametrize("enabled", ["true", "1", "yes", "on", "ON", "TRUE", "Yes", " true "])
 @pytest.mark.parametrize("verify", [None, "", "true", "1", "yes", "on", "TRUE"])
 def test_neo4j_tls_verifies_the_certificate_unless_verification_is_explicitly_off(
     monkeypatch: pytest.MonkeyPatch, enabled: str, verify: str | None
@@ -280,7 +280,7 @@ def test_neo4j_tls_verifies_the_certificate_unless_verification_is_explicitly_of
     warning.assert_not_called()
 
 
-@pytest.mark.parametrize("verify", ["false", "0", "no", "FALSE", " No "])
+@pytest.mark.parametrize("verify", ["false", "0", "no", "off", "OFF", "FALSE", " No "])
 def test_neo4j_tls_without_verification_trusts_any_certificate_and_says_so(monkeypatch: pytest.MonkeyPatch, verify: str) -> None:
     monkeypatch.setenv("NEO4J_TLS_ENABLED", "true")
     monkeypatch.setenv("NEO4J_TLS_VERIFY", verify)
@@ -293,6 +293,27 @@ def test_neo4j_tls_without_verification_trusts_any_certificate_and_says_so(monke
     assert isinstance(kwargs["trusted_certificates"], neo4j.TrustAll)
     warning.assert_called_once()
     assert "WITHOUT certificate verification" in warning.call_args.args[0]
+
+
+@pytest.mark.parametrize("name", ["NEO4J_TLS_ENABLED", "NEO4J_TLS_VERIFY"])
+@pytest.mark.parametrize("value", ["enable", "tru", "y", "2", "disabled", "of"])
+def test_neo4j_tls_flags_reject_unrecognized_values(monkeypatch: pytest.MonkeyPatch, name: str, value: str) -> None:
+    """A typo must fail loudly, never leave Bolt in plaintext or silently drop verification."""
+    monkeypatch.setenv("NEO4J_TLS_ENABLED", "true")
+    monkeypatch.setenv(name, value)
+
+    with pytest.raises(ValueError, match=name):
+        config.neo4j_security_kwargs()
+
+
+def test_neo4j_tls_on_enables_encryption(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The reported case: NEO4J_TLS_ENABLED=on used to return {} (plaintext)."""
+    monkeypatch.setenv("NEO4J_TLS_ENABLED", "on")
+
+    kwargs = config.neo4j_security_kwargs()
+
+    assert kwargs["encrypted"] is True
+    assert isinstance(kwargs["trusted_certificates"], neo4j.TrustSystemCAs)
 
 
 def test_neo4j_security_kwargs_are_accepted_by_the_driver(monkeypatch: pytest.MonkeyPatch) -> None:
