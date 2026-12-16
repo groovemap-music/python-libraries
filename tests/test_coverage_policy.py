@@ -87,3 +87,16 @@ def _file(percent: float, statements: int = 100) -> dict[str, Any]:
 )
 def test_files_below_floor(files: dict[str, Any], floor: float, precision: int, below: list[tuple[str, float]]) -> None:
     assert PER_FILE_CHECK["files_below_floor"](files, floor, precision) == below
+
+
+def test_coverage_page_states_the_enforced_floor_and_no_stale_measurements() -> None:
+    """`docs/coverage.md` documents the policy; it must agree with the config and carry no run results."""
+    page = (REPO_ROOT / "docs/coverage.md").read_text()
+    floor = _toml(REPO_ROOT / "pyproject.toml")["tool"]["coverage"]["report"]["fail_under"]
+
+    assert re.findall(r"enforced floor is \*\*(\d+)%\*\*", page) == [str(floor)]
+    # Per-run measurements go stale: no coverage percentages beyond the floor, no test counts, no revisions.
+    assert not re.search(r"\d+\.\d{2}%", page.replace("93.39%", "")), "measured percentage in coverage.md"
+    assert not re.search(r"\b\d[\d,]* (tests?|statements)\b", page), "test or statement count in coverage.md"
+    assert not re.search(r"measured at `?[0-9a-f]{7,}", page), "measurement revision in coverage.md"
+    assert "| Distribution |" not in page

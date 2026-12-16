@@ -3,19 +3,16 @@
 The supported coverage matrix is `just setup` followed by `just coverage`. Setup provisions
 the locked Python 3.14 workspace with every supported extra; coverage then runs the
 non-integration test suite and measures the shared `common` namespace across both independently
-published distributions:
+published distributions.
 
-| Distribution | Statements | Covered | Coverage |
-| --- | ---: | ---: | ---: |
-| `groovemap-runtime` | 3,035 | 2,897 | 95.45% |
-| `groovemap-agent-tools` | 118 | 117 | 99.15% |
-| **Aggregate** | **3,153** | **3,014** | **95.59%** |
+This page records the policy, not a measurement. Test counts, per-distribution percentages and
+deselected-test counts change with every commit, so a copy kept here goes stale; the current
+numbers are whatever `just coverage` prints on the revision you are looking at, and CI uploads
+the same report to Codecov. A repository contract test fails if this page states a floor that
+disagrees with `pyproject.toml`, or if measured figures are written back into it.
 
-The table was last measured at `d5ea9d5` with Python 3.14.7: 972 tests passed, four were
-skipped, and two live integration tests were deselected. The enforced floor is still **93%**.
-It was set from the first baseline, which measured 93.39%, and has not been raised since the
-aggregate reached 95.59%. Coverage reports retain two decimal places so drift is visible before
-it reaches the gate.
+The enforced floor is **93%**. It was set from the first baseline, which measured 93.39%. Coverage
+reports retain two decimal places so drift is visible before it reaches the gate.
 
 Both `just check` and the reusable CI workflow execute this aggregate coverage command. The
 root `pyproject.toml` therefore makes a result below 93% fail locally and in CI, while
