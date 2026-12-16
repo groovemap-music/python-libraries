@@ -77,10 +77,29 @@ def _set(monkeypatch: pytest.MonkeyPatch, settings: dict[str, str]) -> None:
         ("   ", 5433, ("localhost", 5433)),
         # A port with no host before it keeps the default host.
         (":6432", 5432, ("localhost", 6432)),
+        # The host is stripped, and an empty port uses the default.
+        (" host : 6432 ", 5432, ("host", 6432)),
+        ("[ ::1 ]:6432", 5432, ("::1", 6432)),
+        ("host:", 5433, ("host", 5433)),
+        ("host:1", 5432, ("host", 1)),
+        ("host:65535", 5432, ("host", 65535)),
     ],
 )
 def test_parse_postgres_host_port(value: str | None, default_port: int, expected: tuple[str, int]) -> None:
     assert config.parse_postgres_host_port(value, default_port) == expected
+
+
+@pytest.mark.parametrize("value", ["host:99999", "host:65536", "host:-5", "host:0", "host:abc", "[::1]:99999", "[::1]:x"])
+def test_parse_postgres_host_port_rejects_bad_ports(value: str) -> None:
+    with pytest.raises(ValueError, match="POSTGRES_HOST port"):
+        config.parse_postgres_host_port(value)
+
+
+@pytest.mark.parametrize("port", ["0", "70000", "abc"])
+def test_build_postgres_connstr_rejects_a_bad_postgres_port(monkeypatch: pytest.MonkeyPatch, port: str) -> None:
+    _set(monkeypatch, {"POSTGRES_PORT": port})
+    with pytest.raises(ValueError, match="POSTGRES_PORT"):
+        config._build_postgres_connstr()
 
 
 def test_parse_postgres_host_port_defaults_to_the_standard_port() -> None:

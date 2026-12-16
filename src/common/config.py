@@ -84,13 +84,25 @@ def _build_neo4j_uri() -> str:
     return f"bolt://{host}:{port}"
 
 
-def _coerce_port(value: str | None, default_port: int) -> int:
-    """Parse a port string to int, falling back to default_port on anything invalid."""
-    try:
-        return int(str(value).strip())
-    except (TypeError, ValueError):  # fmt: skip
-        # Keep the parenthesized form until every consumer's type checker targets Python 3.14.
+_MAX_PORT = 65535
+
+
+def _coerce_port(value: str | None, default_port: int, name: str = "port") -> int:
+    """Parse a port string, using default_port when blank and raising ValueError when invalid.
+
+    A set but unusable value (not an integer, or outside ``1..65535``) is an operator error,
+    so it fails loudly the way ``VALKEY_DB`` does instead of silently connecting elsewhere.
+    """
+    raw = (value or "").strip()
+    if not raw:
         return default_port
+    try:
+        port = int(raw)
+    except ValueError:
+        raise ValueError(f"{name} must be an integer, got {raw!r}") from None
+    if not 1 <= port <= _MAX_PORT:
+        raise ValueError(f"{name} must be between 1 and {_MAX_PORT}, got {port}")
+    return port
 
 
 def parse_postgres_host_port(value: str | None, default_port: int = 5432) -> tuple[str, int]:
@@ -109,6 +121,9 @@ def parse_postgres_host_port(value: str | None, default_port: int = 5432) -> tup
     - ``"[::1]:6432"``   -> ``("::1", 6432)``     (IPv6 in brackets)
     - ``"::1"``          -> ``("::1", default_port)`` (bare IPv6 literal, no port)
     - ``""`` / ``None``  -> ``("localhost", default_port)``
+
+    The host is stripped of surrounding whitespace. An embedded port that is not an integer
+    in ``1..65535`` raises ``ValueError``; an empty one (``"host:"``) uses ``default_port``.
     """
     raw = (value or "").strip()
     if not raw:
@@ -118,10 +133,10 @@ def parse_postgres_host_port(value: str | None, default_port: int = 5432) -> tup
     if raw.startswith("["):
         end = raw.find("]")
         if end != -1:
-            host = raw[1:end]
+            host = raw[1:end].strip()
             rest = raw[end + 1 :]
             if rest.startswith(":") and rest[1:]:
-                return host, _coerce_port(rest[1:], default_port)
+                return host, _coerce_port(rest[1:], default_port, "POSTGRES_HOST port")
             return host, default_port
         # Malformed bracket — fall through and treat the whole value as a host.
 
@@ -131,7 +146,7 @@ def parse_postgres_host_port(value: str | None, default_port: int = 5432) -> tup
 
     if ":" in raw:
         host, _, port_str = raw.partition(":")
-        return (host or "localhost"), _coerce_port(port_str, default_port)
+        return (host.strip() or "localhost"), _coerce_port(port_str, default_port, "POSTGRES_HOST port")
 
     return raw, default_port
 
@@ -175,7 +190,7 @@ def _build_postgres_connstr() -> str:
     precedence over POSTGRES_PORT; the two are never concatenated. IPv6 hosts are
     bracketed so the result round-trips through ``parse_postgres_host_port``.
     """
-    default_port = _coerce_port(getenv("POSTGRES_PORT", "5432"), 5432)
+    default_port = _coerce_port(getenv("POSTGRES_PORT", "5432"), 5432, "POSTGRES_PORT")
     host, port = parse_postgres_host_port(getenv("POSTGRES_HOST", "localhost"), default_port)
     if ":" in host:  # IPv6 literal — bracket it for safe round-tripping.
         return f"[{host}]:{port}"
