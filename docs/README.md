@@ -1,6 +1,7 @@
 # Python libraries documentation
 
 - [Repository and package overview](../README.md)
+- [Maintaining the libraries: recipes, integration tests, release rehearsal](maintaining.md)
 - [Runtime API, configuration, telemetry, and resilient-resource ownership](runtime.md)
 - [Agent-tools public API](agent-tools.md)
 - [Compatibility and release policy](compatibility-and-releases.md)
@@ -8,7 +9,7 @@
 - [Database layer and small query sites performance audit, 2026-11-04](performance-audit-2026-11-04.md)
 - [Historical consumer compatibility and credential-removal evidence](consumer-compatibility.md)
 - [Publication-readiness attestation and current release gate](publication-readiness.md)
-- [Completed public-library cutover and dormant private-access compatibility](../private-package-auth.md)
+- [Completed public-library cutover and dormant private-access compatibility](history/private-package-auth.md)
 - [Source-history provenance](extraction.md)
 - [Organization logging emoji vocabulary](https://github.com/groovemap-music/.github/blob/main/docs/emoji-guide.md)
 

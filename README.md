@@ -95,126 +95,10 @@ default-prefix decision and the rollout note for existing deployments.
 
 Only `VALKEY_*` variables are read.
 
-## Development
+## Contributing
 
-Install [mise](https://mise.jdx.dev/) and run:
-
-```bash
-mise install
-just setup
-just check
-```
-
-The supported recipe surface is grouped by purpose below. `just coverage` is the CI-facing alias
-for the same test-and-coverage capability as `just test`; it does not maintain a second command
-body.
-
-| Purpose | Recipes |
-| --- | --- |
-| Discover and provision | `just` / `just default` lists recipes; `just setup` installs the locked workspace and all supported extras, and fetches the pinned publication-hygiene script |
-| Repair and local feedback | `just format` applies formatting and safe lint fixes; `just test-integration` runs the live RabbitMQ, PostgreSQL and Neo4j integration tests and fails when a file ran none |
-| Complete pre-merge gate | `just check` runs `setup`, then composes `format-check`, `lint`, `typecheck`, `test`, `public-api-check`, `automation-check`, `consumer-matrix-check`, `publication-readiness-check`, `media-taxonomy-check`, `identity-vocabulary-check`, `event-vocabulary-check`, `identifier-vocabulary-check`, `company-role-vocabulary-check`, `build`, `distribution-check`, `install-check`, `license-check`, `secret-scan`, `bump-preview`, and `hygiene --base origin/main` |
-| CI capability aliases | `just coverage` delegates to `test`; the other individual check dependencies are supported for focused CI or developer diagnosis |
-| Network and release rehearsal | `just audit` queries vulnerability data; `just release-dry-run` adds checksums, an SBOM, notices, and provenance after `check`; `just publication-readiness` adds `audit` and the final attestation |
-| Version and API maintenance | `just bump` updates local version metadata, changelog, lock data, and the recorded public API (`docs/public-api.json`) only; `just public-api-record` re-records the public API after a compatible change. A change that breaks a public name runs `just bump` in the same change ([policy](docs/compatibility-and-releases.md#breaking-changes-carry-their-version-bump)) |
-
-`hygiene` is a repository extension: the recipe from automation's
-[Run publication hygiene locally](https://github.com/groovemap-music/automation/blob/main/docs/interfaces.md#run-publication-hygiene-locally),
-copied unchanged. It runs the publication-hygiene script that CI runs, fetched at the commit
-`.github/workflows/ci.yml` pins `reusable-ci.yml` to. `just setup` fetches it (`just hygiene --fetch`)
-into the Git directory; `just check` runs it offline over the worktree and every commit not on
-`origin/main`. After a pin change, run `just setup` again; until then the recipe exits 2.
-
-Network access and publishing stay outside `just check`. `audit` needs current vulnerability
-data, while `bump`, `release-dry-run`, and `publication-readiness` remain local-only; none publishes,
-tags, pushes, or changes repository visibility.
-
-The default `just test` and `just check` paths exclude tests marked `integration` and never
-contact a service. `just test-integration` runs the six files below. Each one skips itself while
-its service variables are unset, and the recipe then **fails**: it reads the run's JUnit report
-and exits non-zero when any of these files ran no test, so a run that skipped everything can no
-longer pass.
-
-| File | Needs | Skipped unless |
-| --- | --- | --- |
-| `tests/test_rabbitmq_integration.py` | RabbitMQ 4 with the management plugin | `RABBITMQ_HOST` |
-| `tests/test_redelivery_integration.py` | RabbitMQ | `RABBITMQ_HOST` |
-| `tests/test_batch_integration.py` | RabbitMQ and PostgreSQL; two of its tests stop the database container | `RABBITMQ_HOST` and `POSTGRES_HOST` (`POSTGRES_CONTAINER` for the two container tests) |
-| `tests/test_postgres_pool_lifecycle.py` | PostgreSQL | `POSTGRES_HOST` |
-| `tests/test_postgres_pool_probe_ttl.py` | PostgreSQL | `POSTGRES_HOST` |
-| `tests/test_probe_outside_lock.py` | PostgreSQL for its pool tests; Neo4j for the driver tests (CI has no Neo4j, so those skip) | `POSTGRES_HOST`; `NEO4J_URI` (plus `NEO4J_CONTAINER` for the pause test) |
-
-| Variable | Meaning | Default |
-| --- | --- | --- |
-| `RABBITMQ_HOST` | Broker host | unset |
-| `RABBITMQ_USERNAME` | Broker user | `groovemap` |
-| `RABBITMQ_PASSWORD` | Broker password | `groovemap` |
-| `RABBITMQ_AMQP_PORT` | AMQP port | `5672` |
-| `RABBITMQ_MGMT_PORT` | Management API port | `15672` |
-| `POSTGRES_HOST` | PostgreSQL host | unset |
-| `POSTGRES_PORT` | PostgreSQL port | `5432` |
-| `POSTGRES_USER` | PostgreSQL user | `groovemap` in `test_batch_integration.py`, `u` in the others |
-| `POSTGRES_PASSWORD` | PostgreSQL password | `groovemap` in `test_batch_integration.py`, `pw` in the others |
-| `POSTGRES_DB` | PostgreSQL database | `groovemap` in `test_batch_integration.py`, `d` in the others |
-| `POSTGRES_CONTAINER` | Name of the PostgreSQL container, which the tests stop and start with `docker` | unset |
-| `NEO4J_URI` | Bolt URI of a Neo4j server | unset |
-| `NEO4J_USER` | Neo4j user | `neo4j` |
-| `NEO4J_PASSWORD` | Neo4j password | empty |
-| `NEO4J_CONTAINER` | Name of the Neo4j container, which the tests pause with `docker` | unset |
-
-The defaults for `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` differ between files, so
-set all three. These are the two containers CI starts, with the same image pins:
-
-```bash
-docker run --detach --name python-libraries-rabbitmq --hostname python-libraries-rabbitmq \
-  --user rabbitmq --publish 5672:5672 --publish 15672:15672 \
-  --env RABBITMQ_DEFAULT_USER=groovemap --env RABBITMQ_DEFAULT_PASS=groovemap \
-  --env "RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=-rabbitmq_management disable_management_stats false" \
-  rabbitmq:4-management@sha256:ffd1b50c522ad20172ffd6716a2f41db375c7269560c8f3fb9a694e210ef0852
-
-docker run --detach --name python-libraries-postgres --publish 5432:5432 \
-  --env POSTGRES_USER=groovemap --env POSTGRES_PASSWORD=groovemap --env POSTGRES_DB=groovemap \
-  postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
-```
-
-Wait until `docker exec python-libraries-rabbitmq rabbitmq-diagnostics -q ping` and
-`docker exec python-libraries-postgres pg_isready --username groovemap --dbname groovemap` both
-succeed, then run:
-
-```bash
-RABBITMQ_HOST=127.0.0.1 RABBITMQ_USERNAME=groovemap RABBITMQ_PASSWORD=groovemap \
-POSTGRES_HOST=127.0.0.1 POSTGRES_USER=groovemap POSTGRES_PASSWORD=groovemap POSTGRES_DB=groovemap \
-POSTGRES_CONTAINER=python-libraries-postgres \
-just test-integration
-```
-
-That is the CI configuration: 34 tests pass and the six Neo4j driver tests in
-`tests/test_probe_outside_lock.py` are skipped. To run those as well, start Neo4j and add
-`NEO4J_URI=bolt://127.0.0.1:7687 NEO4J_PASSWORD=<password> NEO4J_CONTAINER=python-libraries-neo4j`:
-
-```bash
-docker run --detach --name python-libraries-neo4j --publish 7687:7687 \
-  --env NEO4J_AUTH=neo4j/<password> \
-  neo4j:2026-community@sha256:dbc377fb9cd8fe8dabc19d3041b197d5ca0ef8bae514cea175b8df265e5b7a76
-```
-
-All 40 tests then pass. Remove the containers afterwards with `docker rm -f -v <name>`.
-
-CI provisions the RabbitMQ and PostgreSQL containers above, waits for both to be ready, and
-passes `just test-integration` through the reusable workflow's integration command. That
-command is part of the single `required` job, so a heartbeat-negotiation or reconnect failure
-blocks both ordinary and Dependabot pull requests with no actor-specific reduced path.
-
-Both distributions' wheels and source archives are written directly to `dist/`. To prove that
-the wheels work independently, run `just install-check`, which creates isolated temporary
-environments and imports both packages from their built wheels. `just release-dry-run` also
-generates SHA-256 checksums, a CycloneDX SBOM, third-party notices, and commit-bound local
-provenance without publishing, tagging, or pushing anything.
-
-From a clean reviewed commit, `just publication-readiness` runs the complete validation, audit,
-and release rehearsal and writes an ignored, deterministic attestation to `dist/`. The
-[publication-readiness guide](docs/publication-readiness.md) lists the visibility, anonymous-fetch,
-credential-removal, and package-release approvals that remain external to repository validation.
+Install [mise](https://mise.jdx.dev/) and run `mise install`, `just setup` and `just check`. The recipe
+surface, the integration tests and the release rehearsal are in [maintaining the libraries](docs/maintaining.md).
 
 ## Vendored design vocabularies
 
@@ -258,4 +142,4 @@ contains the provenance details.
 ## Documentation
 
 See the [documentation index](docs/README.md) for package contracts, compatibility, releases,
-migration authentication, consumer compatibility evidence, and source-history provenance.
+maintaining the libraries, migration authentication, consumer compatibility evidence, and source-history provenance.
