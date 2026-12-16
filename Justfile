@@ -4,8 +4,8 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     @just --list
 
-# Fetch the hygiene script and sync the locked all-extras workspace.
-setup:
+# Check the fleet uv, fetch the hygiene script and sync the locked workspace.
+setup: fleet-uv-check
     just hygiene --fetch
     uv sync --all-packages --all-extras --dev --frozen
 
@@ -99,6 +99,11 @@ secret-scan:
 automation-check:
     actionlint .github/workflows/*.yml
     uv run python scripts/check-automation.py
+    python3 -I scripts/check-release-permissions.py
+
+# Fail unless uv is the .mise.toml pin and every uv.lock has its lock revision.
+fleet-uv-check:
+    python3 -I scripts/check-fleet-uv.py
 
 # Fail on an unbumped breaking API change or a stale public-api.json.
 public-api-check:
@@ -147,9 +152,12 @@ bump-preview:
 
 # Bump version metadata and changelog locally; never commit, tag or push.
 bump:
+    # Commitizen's uv provider relocks with the uv on PATH, and a different uv rewrites the lock revision.
+    python3 -I scripts/check-fleet-uv.py
     uv run python scripts/bump_keeping_release_notes.py
     uv lock
     uv run python scripts/check-public-api.py --write
+    python3 -I scripts/check-fleet-uv.py
 
 # Run the full check, then write checksums, SBOM and provenance to dist/.
 release-dry-run: check

@@ -54,6 +54,10 @@ keeps both versions synchronized.
 6. Build both distributions from that tag and publish through an approved OIDC trusted publisher
    or equivalently narrow identity.
 
+Run `just bump` through mise (`mise exec -- just bump`). Commitizen relocks with the `uv` on `PATH`, and a uv
+other than the `.mise.toml` pin rewrites `uv.lock` with its own lock revision, which CI's fleet uv check then
+rejects. The recipe refuses a different uv before the bump and checks every lock revision after it.
+
 `just bump` does not commit, tag, push, publish, or release. Registry publication remains disabled
 until a separately approved package release enables it. Package publication, Git tags, pushes,
 and repository visibility changes always require their own approval.

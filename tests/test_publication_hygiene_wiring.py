@@ -36,7 +36,7 @@ def test_setup_fetches_the_pinned_hygiene_script_and_check_runs_it_offline() -> 
     """Setup is the only network step; check runs the fetched script against origin/main."""
     justfile = (ROOT / "Justfile").read_text(encoding="utf-8")
 
-    assert re.search(r"^setup:\n    just hygiene --fetch\n", justfile, flags=re.MULTILINE)
+    assert re.search(r"^setup: fleet-uv-check\n    just hygiene --fetch\n", justfile, flags=re.MULTILINE)
     check_line = next(line for line in justfile.splitlines() if line.startswith("check: "))
     assert check_line.endswith('&& (hygiene "--base" "origin/main")')
     assert "--fetch" not in check_line
