@@ -9,7 +9,16 @@ __path__ = extend_path(__path__, __name__)
 
 if TYPE_CHECKING:
     from common.batch import AsyncBatchEngine, BatchItemResult, BatchObserver, BatchPolicy, BatchSink
-    from common.config import neo4j_security_kwargs, parse_postgres_host_port, setup_logging, valkey_key, valkey_pattern
+    from common.config import (
+        get_valkey_url,
+        neo4j_security_kwargs,
+        parse_postgres_host_port,
+        setup_logging,
+        valkey_db,
+        valkey_key,
+        valkey_key_prefix,
+        valkey_pattern,
+    )
     from common.data_normalizer import normalize_record
     from common.db_resilience import (
         AsyncResilientConnection,
@@ -86,6 +95,7 @@ if TYPE_CHECKING:
     )
     from common.neo4j_resilient import AsyncResilientNeo4jDriver, ResilientNeo4jDriver, with_async_neo4j_retry, with_neo4j_retry
     from common.outage_backoff import OutageBackoff
+    from common.person_names import strip_person_name
     from common.postgres_resilient import AsyncPostgreSQLPool, AsyncResilientPostgreSQL, PostgreSQLFailureClassifier
     from common.query_debug import execute_sql, is_db_profiling, is_debug, log_cypher_query, log_sql_query
     from common.rabbitmq_resilient import AsyncResilientRabbitMQ, ResilientRabbitMQConnection, process_message_with_retry
@@ -106,10 +116,13 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     "BatchObserver": ("common.batch", "BatchObserver"),
     "BatchPolicy": ("common.batch", "BatchPolicy"),
     "BatchSink": ("common.batch", "BatchSink"),
+    "get_valkey_url": ("common.config", "get_valkey_url"),
     "neo4j_security_kwargs": ("common.config", "neo4j_security_kwargs"),
     "parse_postgres_host_port": ("common.config", "parse_postgres_host_port"),
     "setup_logging": ("common.config", "setup_logging"),
+    "valkey_db": ("common.config", "valkey_db"),
     "valkey_key": ("common.config", "valkey_key"),
+    "valkey_key_prefix": ("common.config", "valkey_key_prefix"),
     "valkey_pattern": ("common.config", "valkey_pattern"),
     "normalize_record": ("common.data_normalizer", "normalize_record"),
     "AsyncResilientConnection": ("common.db_resilience", "AsyncResilientConnection"),
@@ -180,6 +193,7 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     "with_async_neo4j_retry": ("common.neo4j_resilient", "with_async_neo4j_retry"),
     "with_neo4j_retry": ("common.neo4j_resilient", "with_neo4j_retry"),
     "OutageBackoff": ("common.outage_backoff", "OutageBackoff"),
+    "strip_person_name": ("common.person_names", "strip_person_name"),
     "AsyncPostgreSQLPool": ("common.postgres_resilient", "AsyncPostgreSQLPool"),
     "AsyncResilientPostgreSQL": ("common.postgres_resilient", "AsyncResilientPostgreSQL"),
     "PostgreSQLFailureClassifier": ("common.postgres_resilient", "PostgreSQLFailureClassifier"),
@@ -205,6 +219,16 @@ _EXPORTS: dict[str, tuple[str, str]] = {
 
 __all__ = sorted(_EXPORTS)
 
+# Third-party package a lazy export may be missing, mapped to the extra that installs it.
+_EXTRA_FOR_DEPENDENCY = {
+    "aio_pika": "rabbitmq",
+    "neo4j": "neo4j",
+    "opentelemetry": "otel",
+    "pika": "rabbitmq",
+    "prometheus_client": "metrics",
+    "psycopg": "postgres",
+}
+
 
 def __getattr__(name: str) -> Any:
     """Load an exported capability only when its dependency family is requested."""
@@ -212,6 +236,15 @@ def __getattr__(name: str) -> Any:
         module_name, attribute_name = _EXPORTS[name]
     except KeyError as exc:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from exc
-    value = getattr(import_module(module_name), attribute_name)
+    try:
+        value = getattr(import_module(module_name), attribute_name)
+    except ModuleNotFoundError as exc:
+        extra = _EXTRA_FOR_DEPENDENCY.get((exc.name or "").partition(".")[0])
+        if extra is None:
+            raise
+        raise ModuleNotFoundError(
+            f"common.{name} needs the optional {exc.name!r} package; install groovemap-runtime[{extra}]",
+            name=exc.name,
+        ) from exc
     globals()[name] = value
     return value

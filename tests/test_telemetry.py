@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import sys
+from importlib.metadata import version
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -203,7 +204,7 @@ def test_service_version_falls_back_to_the_installed_distribution(
     provider = telemetry.setup_telemetry("groovemap-runtime")
     assert isinstance(provider, SdkMeterProvider)
 
-    assert provider._sdk_config.resource.attributes["service.version"] == "0.1.0"
+    assert provider._sdk_config.resource.attributes["service.version"] == version("groovemap-runtime")
 
 
 def test_service_version_is_omitted_when_nothing_resolves(

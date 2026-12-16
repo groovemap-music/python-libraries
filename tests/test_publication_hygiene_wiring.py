@@ -44,7 +44,7 @@ def test_setup_fetches_the_pinned_hygiene_script_and_check_runs_it_offline() -> 
 
 def test_hygiene_is_declared_as_a_repository_extension() -> None:
     """The recipe is local to this repository and is documented as its declared extension."""
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "docs/maintaining.md").read_text(encoding="utf-8")
 
     assert "`hygiene`" in readme
     assert "repository extension" in readme

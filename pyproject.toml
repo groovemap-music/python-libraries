@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "groovemap-runtime"
-version = "0.1.0"
+version = "0.3.0"
 description = "Runtime resilience, health, normalization, and observability primitives for GrooveMap services"
 authors = [{name = "Robert Wlodarczyk", email = "robert@simplicityguy.com"}]
 readme = "README.md"
@@ -71,7 +71,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/common"]
+packages = ["src/common", "src/groovemap_runtime"]
 
 [tool.hatch.build.targets.sdist]
 include = ["/LICENSE", "/README.md", "/src"]
@@ -97,13 +97,14 @@ select = ["ARG", "B", "C4", "E", "F", "I", "PLC", "PTH", "RUF", "S", "SIM", "T20
 ignore = ["B008", "C901", "E501", "S101"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["common"]
+known-first-party = ["common", "groovemap_runtime"]
 lines-after-imports = 2
 
 [tool.ruff.lint.per-file-ignores]
 "**/__init__.py" = ["F401"]
 "tests/**/*.py" = ["PLC", "S105", "T201"]
 "scripts/*.py" = ["S108", "T201"]
+"docs/examples/*.py" = ["ARG", "B905", "E731", "SIM117", "T201"]
 
 [tool.mypy]
 python_version = "3.14"

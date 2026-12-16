@@ -6,7 +6,7 @@ two independently buildable distributions with one synchronized version:
 
 | Distribution | Import surface | Responsibility |
 | --- | --- | --- |
-| `groovemap-runtime` | `common` | Health server, logging, telemetry; normalization; retries and delivery; database and broker resilience; media, identity, event, and identifier helpers |
+| `groovemap-runtime` | `common` (or `groovemap_runtime`) | Health server, logging, telemetry; normalization; retries and delivery; database and broker resilience; media, identity, event, and identifier helpers |
 | `groovemap-agent-tools` | `common.agent_tools` | Framework-neutral catalog query tools used by the API and MCP server |
 
 The runtime's base install is dependency-light. An extra is an optional dependency group, such
@@ -46,8 +46,11 @@ groovemap-agent-tools = { git = "https://github.com/groovemap-music/python-libra
 ```
 
 Replace `<version>` with the version in this repository's `pyproject.toml` and `<commit-sha>`
-with the full commit hash to pin. Run `uv lock` to record the resolved commit, then import from
-`common`:
+with the full commit hash to pin. uv installs the version the pinned commit declares and does not
+enforce `==<version>` against a git source, so when you move `<commit-sha>`, set `<version>` to the
+version at that commit and read the `uv.lock` version change: a new minor version on 0.x means the
+public API broke (see the [release policy](docs/compatibility-and-releases.md#breaking-changes-carry-their-version-bump)).
+Run `uv lock` to record the resolved commit, then import from `common`:
 
 ```python
 from common import setup_logging
@@ -55,12 +58,36 @@ from common import setup_logging
 setup_logging("my-service")
 ```
 
+`common` is a generic top-level name. The runtime installs it, and so does any other package that
+ships a `common/` directory, so two such packages in one environment overwrite each other's files.
+GrooveMap services keep using `common`, and it stays supported. `groovemap_runtime` is the same
+package under a name nothing else uses, and it is the preferred import for new code and for any
+environment that also carries a third-party `common`. It is an alias, not a copy:
+`groovemap_runtime.config` is the same module object as `common.config`, so either spelling works
+and they never disagree. `common.agent_tools` is also reachable as `groovemap_runtime.agent_tools`.
+`common` is not scheduled for removal.
+
+```python
+from groovemap_runtime import setup_logging
+```
+
+Runnable examples for `run_delivery`, `AsyncBatchEngine`, `WriteAdmission`, `AsyncPostgreSQLPool`
+and `HealthServer` are in [the runtime contract](docs/runtime.md#examples), and one for
+`groovemap-agent-tools` is in [its contract](docs/agent-tools.md#example). The test suite runs them.
+
+Keep both `[tool.uv.sources]` entries. `groovemap-runtime` and `groovemap-agent-tools` are not
+registered on PyPI or any other index, so the git source is the only place these names resolve.
+If a manifest loses an entry, or `pip` installs the pins without uv, the resolver looks the name
+up on PyPI: it fails today, and it would install whatever a stranger uploads under that name once
+one exists. Do not remove the sources, and do not add an index that serves these names, until
+the release owner publishes them under an approved release.
+
 No credentials are needed. Read [the compatibility policy](docs/compatibility-and-releases.md)
 before raising a pin.
 
 ## Valkey connection settings
 
-`common.config.get_valkey_url()` (alias `_build_valkey_url()`) reads `VALKEY_HOST`
+`common.get_valkey_url()` (alias `_build_valkey_url()`) reads `VALKEY_HOST`
 (default `localhost`), `VALKEY_PORT` (default `6379`), `VALKEY_PASSWORD`,
 `VALKEY_PASSWORD_FILE` and `VALKEY_DB` (default `0`, range `0..255`). It returns
 `valkey://` URLs, quotes passwords, and omits the authentication segment when no password is
@@ -81,68 +108,11 @@ default-prefix decision and the rollout note for existing deployments.
 
 Only `VALKEY_*` variables are read.
 
-## Development
+## Contributing
 
-Install [mise](https://mise.jdx.dev/) and run:
-
-```bash
-mise install
-just setup
-just check
-```
-
-The supported recipe surface is grouped by purpose below. `just coverage` is the CI-facing alias
-for the same test-and-coverage capability as `just test`; it does not maintain a second command
-body.
-
-| Purpose | Recipes |
-| --- | --- |
-| Discover and provision | `just` / `just default` lists recipes; `just setup` installs the locked workspace and all supported extras, and fetches the pinned publication-hygiene script |
-| Repair and local feedback | `just format` applies formatting and safe lint fixes; `just test-integration` exercises the live RabbitMQ integration path |
-| Complete pre-merge gate | `just check` runs `setup`, then composes `format-check`, `lint`, `typecheck`, `test`, `automation-check`, `consumer-matrix-check`, `publication-readiness-check`, `media-taxonomy-check`, `identity-vocabulary-check`, `event-vocabulary-check`, `identifier-vocabulary-check`, `company-role-vocabulary-check`, `build`, `distribution-check`, `install-check`, `license-check`, `secret-scan`, `bump-preview`, and `hygiene --base origin/main` |
-| CI capability aliases | `just coverage` delegates to `test`; the other individual check dependencies are supported for focused CI or developer diagnosis |
-| Network and release rehearsal | `just audit` queries vulnerability data; `just release-dry-run` adds checksums, an SBOM, notices, and provenance after `check`; `just publication-readiness` adds `audit` and the final attestation |
-| Approved version maintenance | `just bump` updates local version metadata, changelog, and lock data only |
-
-`hygiene` is a repository extension: the recipe from automation's
-[Run publication hygiene locally](https://github.com/groovemap-music/automation/blob/main/docs/interfaces.md#run-publication-hygiene-locally),
-copied unchanged. It runs the publication-hygiene script that CI runs, fetched at the commit
-`.github/workflows/ci.yml` pins `reusable-ci.yml` to. `just setup` fetches it (`just hygiene --fetch`)
-into the Git directory; `just check` runs it offline over the worktree and every commit not on
-`origin/main`. After a pin change, run `just setup` again; until then the recipe exits 2.
-
-Network access and publishing stay outside `just check`. `audit` needs current vulnerability
-data, while `bump`, `release-dry-run`, and `publication-readiness` remain local-only; none publishes,
-tags, pushes, or changes repository visibility.
-
-The default `just test` and `just check` paths exclude tests marked `integration` and never
-contact a broker. `just test-integration` runs `tests/test_rabbitmq_integration.py`; without
-`RABBITMQ_HOST` it reports those live-broker tests as skipped. To run them locally, provide a
-reachable RabbitMQ 4 management broker and set these variables:
-
-| Variable | Meaning | Default |
-| --- | --- | --- |
-| `RABBITMQ_HOST` | Broker host; the tests are skipped while it is unset | unset |
-| `RABBITMQ_USERNAME` | Broker user | `groovemap` |
-| `RABBITMQ_PASSWORD` | Broker password | `groovemap` |
-| `RABBITMQ_AMQP_PORT` | AMQP port | `5672` |
-| `RABBITMQ_MGMT_PORT` | Management API port | `15672` |
-
-CI provisions a digest-pinned RabbitMQ 4 management container, waits for broker readiness,
-and passes `just test-integration` through the reusable workflow's integration command. That
-command is part of the single `required` job, so a heartbeat-negotiation or reconnect failure
-blocks both ordinary and Dependabot pull requests with no actor-specific reduced path.
-
-Both distributions' wheels and source archives are written directly to `dist/`. To prove that
-the wheels work independently, run `just install-check`, which creates isolated temporary
-environments and imports both packages from their built wheels. `just release-dry-run` also
-generates SHA-256 checksums, a CycloneDX SBOM, third-party notices, and commit-bound local
-provenance without publishing, tagging, or pushing anything.
-
-From a clean reviewed commit, `just publication-readiness` runs the complete validation, audit,
-and release rehearsal and writes an ignored, deterministic attestation to `dist/`. The
-[publication-readiness guide](docs/publication-readiness.md) lists the visibility, anonymous-fetch,
-credential-removal, and package-release approvals that remain external to repository validation.
+Install [mise](https://mise.jdx.dev/) and run `mise install`, `just setup` and `just check`. The recipe
+surface, the integration tests and the release rehearsal are in [maintaining the libraries](docs/maintaining.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the guide and [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ## Vendored design vocabularies
 
@@ -186,4 +156,4 @@ contains the provenance details.
 ## Documentation
 
 See the [documentation index](docs/README.md) for package contracts, compatibility, releases,
-migration authentication, consumer compatibility evidence, and source-history provenance.
+maintaining the libraries, migration authentication, consumer compatibility evidence, and source-history provenance.

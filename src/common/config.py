@@ -1,5 +1,6 @@
 """Reusable configuration primitives, including VALKEY_* store connection settings."""
 
+import dataclasses
 import logging
 import sys
 import warnings
@@ -79,30 +80,25 @@ def _build_neo4j_uri() -> str:
     return f"bolt://{host}:{port}"
 
 
-def _coerce_port(value: str | None, default_port: int) -> int:
-    """Parse a port string to int, falling back to default_port on anything invalid."""
-    try:
-        return int(str(value).strip())
-    except (TypeError, ValueError):  # fmt: skip
-        # Keep the parenthesized form until every consumer's type checker targets Python 3.14.
+_MAX_PORT = 65535
+
+
+def _coerce_port(value: str | None, default_port: int, name: str = "port") -> int:
+    """Parse a port string, using default_port when blank and raising ValueError when invalid.
+
+    A set but unusable value (not an integer, or outside ``1..65535``) is an operator error,
+    so it fails loudly the way ``VALKEY_DB`` does instead of silently connecting elsewhere.
+    """
+    raw = (value or "").strip()
+    if not raw:
         return default_port
-
-
-# Single boolean-parsing vocabulary for the whole module (matches the historical
-# CACHE_WARMING_ENABLED convention) so every "enable this feature" flag agrees on
-# what counts as truthy/falsey.
-_TRUTHY_TOKENS = ("true", "1", "yes")
-_FALSEY_TOKENS = ("false", "0", "no")
-
-
-def _is_truthy(value: str | None) -> bool:
-    """Return True when value is an explicit truthy token (permissive enable-flag parsing)."""
-    return (value or "").strip().lower() in _TRUTHY_TOKENS
-
-
-def _is_falsey(value: str | None) -> bool:
-    """Return True when value is an explicit falsey token (default-secure disable-flag parsing)."""
-    return (value or "").strip().lower() in _FALSEY_TOKENS
+    try:
+        port = int(raw)
+    except ValueError:
+        raise ValueError(f"{name} must be an integer, got {raw!r}") from None
+    if not 1 <= port <= _MAX_PORT:
+        raise ValueError(f"{name} must be between 1 and {_MAX_PORT}, got {port}")
+    return port
 
 
 def parse_postgres_host_port(value: str | None, default_port: int = 5432) -> tuple[str, int]:
@@ -121,6 +117,9 @@ def parse_postgres_host_port(value: str | None, default_port: int = 5432) -> tup
     - ``"[::1]:6432"``   -> ``("::1", 6432)``     (IPv6 in brackets)
     - ``"::1"``          -> ``("::1", default_port)`` (bare IPv6 literal, no port)
     - ``""`` / ``None``  -> ``("localhost", default_port)``
+
+    The host is stripped of surrounding whitespace. An embedded port that is not an integer
+    in ``1..65535`` raises ``ValueError``; an empty one (``"host:"``) uses ``default_port``.
     """
     raw = (value or "").strip()
     if not raw:
@@ -130,10 +129,10 @@ def parse_postgres_host_port(value: str | None, default_port: int = 5432) -> tup
     if raw.startswith("["):
         end = raw.find("]")
         if end != -1:
-            host = raw[1:end]
+            host = raw[1:end].strip()
             rest = raw[end + 1 :]
             if rest.startswith(":") and rest[1:]:
-                return host, _coerce_port(rest[1:], default_port)
+                return host, _coerce_port(rest[1:], default_port, "POSTGRES_HOST port")
             return host, default_port
         # Malformed bracket — fall through and treat the whole value as a host.
 
@@ -143,7 +142,7 @@ def parse_postgres_host_port(value: str | None, default_port: int = 5432) -> tup
 
     if ":" in raw:
         host, _, port_str = raw.partition(":")
-        return (host or "localhost"), _coerce_port(port_str, default_port)
+        return (host.strip() or "localhost"), _coerce_port(port_str, default_port, "POSTGRES_HOST port")
 
     return raw, default_port
 
@@ -173,8 +172,9 @@ def resolve_postgres_pool_sizes(default_min: int, default_max: int) -> tuple[int
     """
     min_size = _coerce_pool_size(getenv("POSTGRES_POOL_MIN_SIZE"), default_min)
     max_size = _coerce_pool_size(getenv("POSTGRES_POOL_MAX_SIZE"), default_max)
+    # Env values are already >= 1; the clamps also hold the contract for caller defaults below 1.
     max_size = max(max_size, 1)
-    min_size = min(min_size, max_size)
+    min_size = max(min(min_size, max_size), 1)
     return min_size, max_size
 
 
@@ -186,7 +186,7 @@ def _build_postgres_connstr() -> str:
     precedence over POSTGRES_PORT; the two are never concatenated. IPv6 hosts are
     bracketed so the result round-trips through ``parse_postgres_host_port``.
     """
-    default_port = _coerce_port(getenv("POSTGRES_PORT", "5432"), 5432)
+    default_port = _coerce_port(getenv("POSTGRES_PORT", "5432"), 5432, "POSTGRES_PORT")
     host, port = parse_postgres_host_port(getenv("POSTGRES_HOST", "localhost"), default_port)
     if ":" in host:  # IPv6 literal — bracket it for safe round-tripping.
         return f"[{host}]:{port}"
@@ -355,21 +355,17 @@ def neo4j_security_kwargs() -> dict[str, Any]:
     - enabled, verify (default)   -> encrypted=True + TrustSystemCAs() (verify cert vs system CAs)
     - enabled, verify disabled    -> encrypted=True + TrustAll() (encrypted, identity unverified)
 
-    NEO4J_TLS_ENABLED uses permissive truthy parsing ("true"/"1"/"yes", matching the
-    CACHE_WARMING_ENABLED convention elsewhere in this module) so an operator who spells
-    "enable" any of the usual ways actually enables TLS instead of silently staying plaintext.
-
-    NEO4J_TLS_VERIFY is security-critical and default-secure: verification stays ON unless
-    the value is an explicit falsey token ("false"/"0"/"no"). This avoids the fail-open bug
-    where an operator typing "1"/"yes"/"on" to mean "verify" would otherwise land on
-    TrustAll() (encrypted but MITM-able) instead of TrustSystemCAs().
+    Both flags are parsed with ``_strict_bool`` like the Valkey TLS flags: true/1/yes/on or
+    false/0/no/off (case-insensitive), unset or blank meaning the default (TLS off, verify on).
+    Any other value raises ``ValueError``, so a typo can neither leave Bolt in plaintext nor
+    turn certificate verification off by accident.
     """
     neo4j = import_module("neo4j")
 
-    if not _is_truthy(getenv("NEO4J_TLS_ENABLED", "false")):
+    if not _strict_bool("NEO4J_TLS_ENABLED", default=False):
         return {}
 
-    if not _is_falsey(getenv("NEO4J_TLS_VERIFY", "true")):
+    if _strict_bool("NEO4J_TLS_VERIFY", default=True):
         logger.info("🛡️ Neo4j Bolt TLS enabled (encrypted, verifying server certificate)")
         return {"encrypted": True, "trusted_certificates": neo4j.TrustSystemCAs()}
 
@@ -380,19 +376,34 @@ def neo4j_security_kwargs() -> dict[str, Any]:
     return {"encrypted": True, "trusted_certificates": neo4j.TrustAll()}
 
 
-def orjson_serializer(msg: dict[str, Any], **_kwargs: Any) -> str:
-    """Custom JSON serializer using meteorjson for consistency with Rust extractor.
+def _json_default(obj: Any) -> Any:
+    """Convert the values meteorjson cannot encode itself: exceptions and everything else."""
+    if isinstance(obj, Exception):
+        return f"{type(obj).__name__}: {obj!s}"
+    if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
+        # Passed through by OPT_PASSTHROUGH_DATACLASS so the fields are sorted like every other key.
+        return dataclasses.asdict(obj)
+    return str(obj)
 
-    Handles non-serializable types like exceptions by converting them to strings.
+
+def json_serializer(msg: dict[str, Any], **_kwargs: Any) -> str:
+    """Serialize one log record as compact JSON with sorted keys, using meteorjson.
+
+    meteorjson writes dates and times as ISO 8601 strings, UUIDs in canonical form, enums as their
+    value and dataclass instances as objects with sorted fields; NaN and infinite floats become ``null`` so every line
+    stays valid JSON. ``_json_default`` handles the rest: an exception becomes ``"Type: message"``
+    and anything else its ``str()``, so an unexpected field type never stops a record from being
+    written.
+
+    meteorjson replaces orjson, whose 3.13.0 release carries open heap-overflow advisories in
+    ``orjson.dumps()`` (PYSEC-2026-4403 to PYSEC-2026-4406) with no fixed version.
     """
+    option = meteorjson.OPT_SORT_KEYS | meteorjson.OPT_PASSTHROUGH_DATACLASS
+    return meteorjson.dumps(msg, option=option, default=_json_default).decode("utf-8")
 
-    def default(obj: Any) -> Any:
-        """Convert non-serializable objects to strings."""
-        if isinstance(obj, Exception):
-            return f"{type(obj).__name__}: {obj!s}"
-        return str(obj)
 
-    return meteorjson.dumps(msg, option=meteorjson.OPT_SORT_KEYS, default=default).decode("utf-8")
+# The serializer's name before it was renamed. Kept so existing imports keep working.
+orjson_serializer = json_serializer
 
 
 def setup_logging(
@@ -502,7 +513,7 @@ def setup_logging(
             processors=[
                 structlog.stdlib.ProcessorFormatter.remove_processors_meta,
                 structlog.processors.dict_tracebacks,
-                structlog.processors.JSONRenderer(serializer=orjson_serializer),
+                structlog.processors.JSONRenderer(serializer=json_serializer),
             ],
         )
     )
@@ -527,7 +538,7 @@ def setup_logging(
                     processors=[
                         structlog.stdlib.ProcessorFormatter.remove_processors_meta,
                         structlog.processors.dict_tracebacks,
-                        structlog.processors.JSONRenderer(serializer=orjson_serializer),
+                        structlog.processors.JSONRenderer(serializer=json_serializer),
                     ],
                 )
             )

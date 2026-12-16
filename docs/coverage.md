@@ -3,24 +3,28 @@
 The supported coverage matrix is `just setup` followed by `just coverage`. Setup provisions
 the locked Python 3.14 workspace with every supported extra; coverage then runs the
 non-integration test suite and measures the shared `common` namespace across both independently
-published distributions:
+published distributions.
 
-| Distribution | Statements | Covered | Coverage |
-| --- | ---: | ---: | ---: |
-| `groovemap-runtime` | 3,035 | 2,897 | 95.45% |
-| `groovemap-agent-tools` | 118 | 117 | 99.15% |
-| **Aggregate** | **3,153** | **3,014** | **95.59%** |
+This page records the policy, not a measurement. Test counts, per-distribution percentages and
+deselected-test counts change with every commit, so a copy kept here goes stale; the current
+numbers are whatever `just coverage` prints on the revision you are looking at, and CI uploads
+the same report to Codecov. A repository contract test fails if this page states a floor that
+disagrees with `pyproject.toml`, or if measured figures are written back into it.
 
-The table was last measured at `d5ea9d5` with Python 3.14.7: 972 tests passed, four were
-skipped, and two live integration tests were deselected. The enforced floor is still **93%**.
-It was set from the first baseline, which measured 93.39%, and has not been raised since the
-aggregate reached 95.59%. Coverage reports retain two decimal places so drift is visible before
-it reaches the gate.
+The enforced floor is **93%**. It was set from the first baseline, which measured 93.39%. Coverage
+reports retain two decimal places so drift is visible before it reaches the gate.
 
 Both `just check` and the reusable CI workflow execute this aggregate coverage command. The
 root `pyproject.toml` therefore makes a result below 93% fail locally and in CI, while
 `codecov.yml` applies the same fixed project target to the uploaded report. Integration tests
 remain a separate capability and do not change this non-integration baseline.
+
+The same floor also applies to every measured file on its own. After the tests,
+`scripts/check-per-file-coverage.py` reads the recorded data and fails on any file whose
+coverage, rounded the way coverage.py rounds the total, is below `fail_under`. Without it a
+well-covered workspace can carry one module far under the line: `src/common/config.py` once sat
+at 72% while the aggregate read 96%, leaving the function that decides Neo4j TLS verification
+untested.
 
 Every workspace package also declares a package-local floor. A repository contract test reads
 the workspace member list and rejects any package floor below the aggregate floor, so a local

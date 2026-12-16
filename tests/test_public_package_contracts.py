@@ -13,6 +13,10 @@ from packaging.version import Version
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RUNTIME_EXPORTS = {
+    "strip_person_name",
+    "valkey_key_prefix",
+    "valkey_db",
+    "get_valkey_url",
     "AliasRef",
     "AsyncBatchEngine",
     "AsyncPostgreSQLPool",
@@ -214,7 +218,7 @@ def test_clean_checkout_validation_provisions_locked_optional_dependencies() -> 
 
 def test_readme_build_artifact_contract_matches_build_recipe() -> None:
     justfile = (REPO_ROOT / "Justfile").read_text()
-    readme = (REPO_ROOT / "README.md").read_text()
+    readme = (REPO_ROOT / "docs/maintaining.md").read_text()
 
     assert "uv build --all-packages --out-dir dist --clear" in justfile
     assert "written directly to `dist/`" in readme
@@ -274,3 +278,18 @@ def test_library_sources_avoid_syntax_newer_than_consumer_type_checkers() -> Non
     ]
 
     assert not offenders, f"parenthesize the exception tuple in: {offenders}"
+
+
+def test_readme_leads_with_usage_and_leaves_process_text_to_the_maintaining_guide() -> None:
+    readme = (REPO_ROOT / "README.md").read_text()
+    maintaining = (REPO_ROOT / "docs/maintaining.md").read_text()
+
+    assert "docs/maintaining.md" in readme
+    assert "## Development" not in readme
+    assert len(readme.splitlines()) < 160
+    for process_text in ("just release-dry-run", "just test-integration", "repository extension"):
+        assert process_text not in readme
+        assert process_text in maintaining
+    # The finished credential migration is history, not a root-level file.
+    assert not (REPO_ROOT / "private-package-auth.md").exists()
+    assert (REPO_ROOT / "docs/history/private-package-auth.md").exists()

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "groovemap-agent-tools"
-version = "0.1.0"
+version = "0.3.0"
 description = "Framework-neutral agent query tools for GrooveMap"
 authors = [{name = "Robert Wlodarczyk", email = "robert@simplicityguy.com"}]
 readme = "README.md"
@@ -20,7 +20,7 @@ classifiers = [
 ]
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["groovemap-runtime==0.1.0"]
+dependencies = ["groovemap-runtime==0.3.0"]
 
 [project.urls]
 Homepage = "https://groovemap.music"
