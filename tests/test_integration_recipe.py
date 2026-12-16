@@ -1,4 +1,4 @@
-"""Contract for `just test-integration` and the README instructions for running it."""
+"""Contract for `just test-integration` and the maintaining guide instructions for running it."""
 
 import re
 import runpy
@@ -68,20 +68,20 @@ def test_a_failing_test_is_not_counted_as_having_run(tmp_path: Path) -> None:
     assert CHECK["files_that_ran_nothing"](files) == ["test_a.py"]
 
 
-def test_the_readme_documents_every_integration_file_and_variable() -> None:
-    readme = (REPO_ROOT / "README.md").read_text()
+def test_the_maintaining_guide_documents_every_integration_file_and_variable() -> None:
+    readme = (REPO_ROOT / "docs/maintaining.md").read_text()
     files = _integration_files()
 
     assert len(files) == 6
     for path in files:
-        assert f"`tests/{path.name}`" in readme, f"README does not list {path.name}"
+        assert f"`tests/{path.name}`" in readme, f"maintaining guide does not list {path.name}"
         for variable in ENV_READ.findall(path.read_text()):
-            assert f"`{variable}`" in readme, f"README does not document {variable} (read by {path.name})"
+            assert f"`{variable}`" in readme, f"maintaining guide does not document {variable} (read by {path.name})"
 
 
-def test_the_readme_gives_the_same_container_commands_as_ci() -> None:
-    readme = (REPO_ROOT / "README.md").read_text()
+def test_the_maintaining_guide_gives_the_same_container_commands_as_ci() -> None:
+    readme = (REPO_ROOT / "docs/maintaining.md").read_text()
     workflow = (REPO_ROOT / ".github/workflows/ci.yml").read_text()
 
     for image in re.findall(r"(?:rabbitmq|postgres):[\w.-]+@sha256:[0-9a-f]{64}", workflow):
-        assert image in readme, f"README does not use the image CI pins: {image}"
+        assert image in readme, f"maintaining guide does not use the image CI pins: {image}"

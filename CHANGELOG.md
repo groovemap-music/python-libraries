@@ -9,6 +9,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Release notes
 
+- The README now spends its space on using the libraries. The recipe matrix, the publication-hygiene pin, the
+  integration-test setup and the release rehearsal moved to `docs/maintaining.md`, and the finished credential
+  migration note moved from `private-package-auth.md` in the repository root to `docs/history/`. Update any link
+  to the old path. No runtime behavior changes. (`a36c00b`)
+
 - `just test-integration` now fails when any of the six integration test files ran no test. Before this, a run
   with no `RABBITMQ_HOST` or `POSTGRES_HOST` skipped all 40 tests and exited 0, so it proved nothing. The README
   now lists each file's needs, the `RABBITMQ_*`, `POSTGRES_*` and `NEO4J_*` variables, and the RabbitMQ and

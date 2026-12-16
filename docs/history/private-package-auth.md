@@ -36,4 +36,4 @@ Before publication, a narrowly installed GitHub App supplied temporary access wh
 ten-consumer matrix proved that all services passed their complete gates without credentials.
 The public visibility change, anonymous-fetch verification, and credential removal were separate
 reviewed operations and are now complete. The historical evidence and its original approval
-boundary remain in the [consumer compatibility record](docs/consumer-compatibility.md).
+boundary remain in the [consumer compatibility record](../consumer-compatibility.md).

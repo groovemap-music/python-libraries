@@ -53,7 +53,7 @@ def main(argv: list[str]) -> int:
         print(
             "integration tests were selected but none ran in: "
             + ", ".join(idle)
-            + ". Start the services and export the variables the README lists under 'Integration tests'.",
+            + ". Start the services and export the variables docs/maintaining.md lists under 'Integration tests'.",
             file=sys.stderr,
         )
         return 1

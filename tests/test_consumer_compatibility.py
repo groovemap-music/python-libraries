@@ -73,7 +73,7 @@ def test_documentation_names_the_reproducible_and_remote_gates() -> None:
 
 def test_active_guidance_keeps_private_access_dormant() -> None:
     """Public consumption must not regress into required private-package credentials."""
-    authentication = (ROOT / "private-package-auth.md").read_text()
+    authentication = (ROOT / "docs/history/private-package-auth.md").read_text()
     documentation_index = (ROOT / "docs/README.md").read_text()
     workflows = "\n".join(path.read_text() for path in (ROOT / ".github/workflows").glob("*.yml"))
     normalized_authentication = " ".join(authentication.split())
