@@ -5,6 +5,23 @@ All notable changes to the GrooveMap Python libraries will be documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project uses [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Release notes
+
+- `common.config.neo4j_security_kwargs()` now parses `NEO4J_TLS_ENABLED` and `NEO4J_TLS_VERIFY` strictly,
+  like the `VALKEY_TLS*` flags. Before this, `NEO4J_TLS_ENABLED=on` (or any value other than
+  `true`/`1`/`yes`) silently left Bolt in plaintext. Both flags now accept `true`/`1`/`yes`/`on` and
+  `false`/`0`/`no`/`off`, in any case, with surrounding spaces ignored. Unset or blank keeps the defaults:
+  TLS off, and verification on once TLS is on. Any other value, such as `enable`, `tru` or `y`, raises
+  `ValueError` naming the variable, so a typo now stops the service at startup instead of running in
+  plaintext or without certificate verification. Before pinning a revision that includes this change, a
+  service must check every environment that sets these two variables (compose files, `.env` files, secrets,
+  Helm values) and confirm each value is one of the tokens above. An environment that set `on` or
+  `enabled` and was running in plaintext will start using TLS, so its Neo4j must be reachable over
+  encrypted Bolt (`bolt+s://` or `neo4j+s://`) with a certificate the system CAs trust, unless
+  `NEO4J_TLS_VERIFY=false` is set deliberately.
+
 ## v0.2.0 (2026-12-14)
 
 ### Release notes
