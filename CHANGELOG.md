@@ -9,6 +9,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Release notes
 
+- `groovemap-runtime` now installs a second import name, `groovemap_runtime`, next to `common`. `common` is a
+  generic top-level name that collides with any other package shipping a `common/` directory, so
+  `groovemap_runtime` is the preferred import for new code. It is an alias of the same code, not a copy:
+  `groovemap_runtime.config is common.config`, and `groovemap_runtime.agent_tools` resolves to `common.agent_tools`.
+  `common` keeps working unchanged and is not being removed, so no consumer needs to change. (`0910ff1`)
+
 - Importing an optional-dependency export such as `common.AsyncPostgreSQLPool`, `common.ResilientNeo4jDriver` or `common.AsyncResilientRabbitMQ` from a base install now raises `ModuleNotFoundError` saying to install `groovemap-runtime[postgres]` (or `[neo4j]`, `[rabbitmq]`, `[otel]`, `[metrics]`). It was a bare `No module named 'psycopg'`. The exception type and `name` are unchanged. (`0f2369a`)
 
 - The repository now has a `SECURITY.md`, which sends vulnerability reports to GitHub private vulnerability
