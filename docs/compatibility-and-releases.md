@@ -89,6 +89,11 @@ the reviewer's call; when one of them breaks a caller, mark the commit `!` and r
 the same way. Compatible changes record themselves under `## Unreleased` in the changelog and
 leave both versions alone.
 
+Every hand-written `### Release notes` entry, under `## Unreleased` and under each version, ends
+with the short hash of the commit that made the change, in backticks and parentheses, such as
+``(`e5ec7e8`)``. A consumer pinning a commit can then tell which entries it already contains. Entries
+marked `**BREAKING:**` come first in their section. `tests/test_changelog_notes.py` enforces both.
+
 `just bump-preview`, also part of `just check`, enforces the commit side
 (`scripts/check-breaking-change-bump.py`). It reads the commits since the newest release tag
 reachable from `HEAD` and picks the ones Commitizen's rules call breaking: a `!` after the type
