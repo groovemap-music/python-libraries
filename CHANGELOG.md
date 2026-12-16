@@ -9,6 +9,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Release notes
 
+- The README and release policy now say that `groovemap-runtime` and `groovemap-agent-tools` are not registered on PyPI
+  and that the `[tool.uv.sources]` git entries are the only thing that resolves them. A consumer that loses an
+  entry, or installs the pins with a tool that ignores it, fails to resolve today and would pick up a same-name
+  upload later. Keep both entries. Registering the names is a publish step and still needs approval. (`9663419`)
+
 - `get_valkey_url`, `valkey_db`, `valkey_key_prefix` and `strip_person_name` are now part of the stable
   `common` import surface (`common.__all__`), so they carry the compatibility promise in
   `docs/runtime.md`. Services should import them as `from common import get_valkey_url, strip_person_name`.
