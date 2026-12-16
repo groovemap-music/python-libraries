@@ -56,8 +56,10 @@ typecheck:
     uv run mypy
     uv run mypy --config-file agent-tools/pyproject.toml
 
+# The total must meet `fail_under`, and so must every measured file on its own.
 test:
     uv run pytest -m "not integration" --cov=common --cov-report=term-missing --cov-report=xml
+    uv run python scripts/check-per-file-coverage.py
 
 # CI calls this capability name; keep one canonical unit-test and coverage command body.
 coverage: test

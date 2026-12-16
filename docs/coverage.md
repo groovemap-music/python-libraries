@@ -22,6 +22,13 @@ root `pyproject.toml` therefore makes a result below 93% fail locally and in CI,
 `codecov.yml` applies the same fixed project target to the uploaded report. Integration tests
 remain a separate capability and do not change this non-integration baseline.
 
+The same floor also applies to every measured file on its own. After the tests,
+`scripts/check-per-file-coverage.py` reads the recorded data and fails on any file whose
+coverage, rounded the way coverage.py rounds the total, is below `fail_under`. Without it a
+well-covered workspace can carry one module far under the line: `src/common/config.py` once sat
+at 72% while the aggregate read 96%, leaving the function that decides Neo4j TLS verification
+untested.
+
 Every workspace package also declares a package-local floor. A repository contract test reads
 the workspace member list and rejects any package floor below the aggregate floor, so a local
 override cannot quietly weaken the policy. A new workspace package must join the aggregate
