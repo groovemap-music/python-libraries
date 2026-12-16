@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = "==3.14.*"
 
 [options]
@@ -494,7 +494,7 @@ wheels = [
 
 [[package]]
 name = "groovemap-agent-tools"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "agent-tools" }
 dependencies = [
     { name = "groovemap-runtime" },
@@ -537,7 +537,7 @@ dev = [
 
 [[package]]
 name = "groovemap-runtime"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "meteorjson" },
