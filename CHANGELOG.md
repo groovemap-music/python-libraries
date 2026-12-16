@@ -5,6 +5,12 @@ All notable changes to the GrooveMap Python libraries will be documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project uses [Semantic Versioning](https://semver.org/).
 
+## v0.3.2 (2026-12-16)
+
+### Fix
+
+- **tests**: open the Justfile by its tracked name and guard case-only path literals
+
 ## v0.3.1 (2026-12-16)
 
 ### Fix
