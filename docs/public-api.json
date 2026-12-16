@@ -693,6 +693,10 @@
         "kind": "function",
         "signature": "(name, version=...)"
       },
+      "get_valkey_url": {
+        "kind": "function",
+        "signature": "()"
+      },
       "identifier_types": {
         "kind": "function",
         "signature": "()"
@@ -829,6 +833,10 @@
         "kind": "function",
         "signature": "(interval_s=...)"
       },
+      "strip_person_name": {
+        "kind": "function",
+        "signature": "(name)"
+      },
       "surfaces": {
         "kind": "function",
         "signature": "()"
@@ -849,9 +857,17 @@
         "kind": "function",
         "signature": "(document)"
       },
+      "valkey_db": {
+        "kind": "function",
+        "signature": "()"
+      },
       "valkey_key": {
         "kind": "function",
         "signature": "(*parts)"
+      },
+      "valkey_key_prefix": {
+        "kind": "function",
+        "signature": "()"
       },
       "valkey_pattern": {
         "kind": "function",
