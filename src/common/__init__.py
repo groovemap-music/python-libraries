@@ -219,6 +219,16 @@ _EXPORTS: dict[str, tuple[str, str]] = {
 
 __all__ = sorted(_EXPORTS)
 
+# Third-party package a lazy export may be missing, mapped to the extra that installs it.
+_EXTRA_FOR_DEPENDENCY = {
+    "aio_pika": "rabbitmq",
+    "neo4j": "neo4j",
+    "opentelemetry": "otel",
+    "pika": "rabbitmq",
+    "prometheus_client": "metrics",
+    "psycopg": "postgres",
+}
+
 
 def __getattr__(name: str) -> Any:
     """Load an exported capability only when its dependency family is requested."""
@@ -226,6 +236,15 @@ def __getattr__(name: str) -> Any:
         module_name, attribute_name = _EXPORTS[name]
     except KeyError as exc:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from exc
-    value = getattr(import_module(module_name), attribute_name)
+    try:
+        value = getattr(import_module(module_name), attribute_name)
+    except ModuleNotFoundError as exc:
+        extra = _EXTRA_FOR_DEPENDENCY.get((exc.name or "").partition(".")[0])
+        if extra is None:
+            raise
+        raise ModuleNotFoundError(
+            f"common.{name} needs the optional {exc.name!r} package; install groovemap-runtime[{extra}]",
+            name=exc.name,
+        ) from exc
     globals()[name] = value
     return value
