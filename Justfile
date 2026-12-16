@@ -1,13 +1,15 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
+# List the available recipes.
 default:
     @just --list
 
+# Fetch the hygiene script and sync the locked all-extras workspace.
 setup:
     just hygiene --fetch
     uv sync --all-packages --all-extras --dev --frozen
 
-# CI's required publication-hygiene step, at the revision this repository pins reusable-ci.yml to.
+# Run CI's publication-hygiene check at the pinned reusable-ci.yml revision.
 hygiene *args:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -37,125 +39,122 @@ hygiene *args:
     fi
     exec python3 -I -B "$script" "$@"
 
-# A clean checkout must provision the locked workspace before validation. In particular,
-# mypy follows imports into every supported optional integration, so validation needs the
-# same all-extras environment used by package and install checks.
+# Run every local validation surface, as CI does.
 check: setup format-check lint typecheck test public-api-check automation-check consumer-matrix-check publication-readiness-check media-taxonomy-check identity-vocabulary-check event-vocabulary-check identifier-vocabulary-check company-role-vocabulary-check build distribution-check install-check license-check secret-scan bump-preview && (hygiene "--base" "origin/main")
 
+# Format and auto-fix the code with ruff.
 format:
     uv run ruff format .
     uv run ruff check --fix .
 
+# Fail if ruff would reformat any file.
 format-check:
     uv run ruff format --check .
 
+# Fail on ruff lint findings.
 lint:
     uv run ruff check .
 
+# Type-check the runtime and agent-tools packages with mypy.
 typecheck:
     uv run mypy
     uv run mypy --config-file agent-tools/pyproject.toml
 
-# The total must meet `fail_under`, and so must every measured file on its own.
+# Run unit tests; total and per-file coverage must meet `fail_under`.
 test:
     uv run pytest -m "not integration" --cov=common --cov-report=term-missing --cov-report=xml
     uv run python scripts/check-per-file-coverage.py
 
-# CI calls this capability name; keep one canonical unit-test and coverage command body.
+# Alias of `test`, the name CI calls.
 coverage: test
 
-# Fails when a file's integration tests were all skipped, which pytest alone reports as success.
+# Run integration tests; fail if a file had all its tests skipped.
 test-integration:
     uv run pytest -m integration --junitxml=.pytest_cache/integration-junit.xml
     uv run python scripts/check-integration-ran.py .pytest_cache/integration-junit.xml
 
+# Build all workspace distributions into dist/.
 build:
     uv build --all-packages --out-dir dist --clear
 
+# Verify both built distributions have accurate legal and source metadata.
 distribution-check: build
     uv run python scripts/check-distributions.py
 
+# Install the built wheels into a clean venv and import both packages.
 install-check: build
     bash scripts/install-check.sh
 
+# Fail on disallowed dependency licenses.
 license-check:
     uv run python scripts/check-licenses.py
     uv run pip-licenses --fail-on "GPL-2.0-only;GPL-3.0-only;AGPL-3.0-only"
 
+# Scan git history and the working tree for secrets with gitleaks.
 secret-scan:
     gitleaks git --redact --no-banner
     gitleaks dir . --redact --no-banner
 
+# Lint the workflows with actionlint and check the automation callers.
 automation-check:
     actionlint .github/workflows/*.yml
     uv run python scripts/check-automation.py
 
-# Fails if a name in `common.__all__` or `common.agent_tools.__all__` breaks without the version bump
-# a breaking change needs (minor on 0.x), or if docs/public-api.json is out of date.
+# Fail on an unbumped breaking API change or a stale public-api.json.
 public-api-check:
     uv run python scripts/check-public-api.py
 
-# Re-record docs/public-api.json after a compatible API change. Refuses a breaking change
-# the version has not been bumped for.
+# Re-record docs/public-api.json after a compatible API change.
 public-api-record:
     uv run python scripts/check-public-api.py --write
 
+# Validate the recorded consumer compatibility matrix in docs/.
 consumer-matrix-check:
     uv run python scripts/verify-consumer-compatibility.py
 
+# Check the local publication candidate without writing evidence.
 publication-readiness-check:
     uv run python scripts/attest-publication-readiness.py --check
 
-# Fails if the vendored media taxonomy drifts from the digest recorded in source.json,
-# or if either file is missing. See ADR 0007 in the design repository.
+# Fail if the vendored media taxonomy drifts from source.json.
 media-taxonomy-check:
     uv run python scripts/check-media-taxonomy.py
 
-# Fails if the vendored identity vocabulary drifts from the digest recorded in
-# source.json, or if the file is missing. See ADR 0009 in the design repository.
+# Fail if the vendored identity vocabulary drifts from source.json.
 identity-vocabulary-check:
     uv run python scripts/check-identity-vocabulary.py
 
-# Fails if the vendored event vocabulary, schemas, or conformance fixtures drift from
-# the digests recorded in their source.json files, or if any file is missing. See
-# ADR 0010 in the design repository.
+# Fail if the vendored event vocabulary drifts from source.json.
 event-vocabulary-check:
     uv run python scripts/check-event-vocabulary.py
 
-# Fails if the vendored identifier vocabulary, schemas, or conformance fixtures drift from
-# the digests recorded in their source.json files, or if any file is missing. See ADR 0011
-# in the design repository.
+# Fail if the vendored identifier vocabulary drifts from source.json.
 identifier-vocabulary-check:
     uv run python scripts/check-identifier-vocabulary.py
 
-# Fails if the vendored company-role vocabulary, schemas, or conformance fixtures drift
-# from the digests recorded in their source.json files, or if any file is missing. See
-# ADR 0011 in the design repository.
+# Fail if the vendored company-role vocabulary drifts from source.json.
 company-role-vocabulary-check:
     uv run python scripts/check-company-role-vocabulary.py
 
+# Audit locked dependencies for known vulnerabilities with pip-audit.
 audit:
     uv run pip-audit
 
-# Exits 3 (NO_COMMITS_FOUND) and 21 (NO_COMMITS_TO_BUMP) mean nothing since the release tag needs a bump,
-# which is not a failure. Any other error, such as a missing tag for the current version, fails.
-# It also fails when a commit since the last release tag is marked breaking (`!` or a
-# `BREAKING CHANGE:` footer) and the version has not taken the bump that break needs.
+# Preview the next version and changelog; fail on an unbumped breaking commit.
 bump-preview:
     uv run cz --no-raise 3,21 bump --dry-run --changelog --yes --check-consistency
     uv run python scripts/check-breaking-change-bump.py
 
-# Update local version metadata and changelog only; do not commit, tag, push, or publish.
-# The wrapper keeps a hand-written `## Unreleased` section as `### Release notes` under the new version.
+# Bump version metadata and changelog locally; never commit, tag or push.
 bump:
     uv run python scripts/bump_keeping_release_notes.py
     uv lock
     uv run python scripts/check-public-api.py --write
 
+# Run the full check, then write checksums, SBOM and provenance to dist/.
 release-dry-run: check
     bash scripts/release-dry-run.sh
 
-# Produce ignored, commit-bound evidence only after every local validation surface passes.
-# This never commits, tags, pushes, publishes, changes visibility, or removes credentials.
+# Write commit-bound publication evidence once all validation passes.
 publication-readiness: audit release-dry-run
     uv run python scripts/attest-publication-readiness.py --output dist/publication-readiness.json
