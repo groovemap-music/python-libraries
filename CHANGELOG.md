@@ -9,6 +9,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Release notes
 
+- `just test-integration` now fails when any of the six integration test files ran no test. Before this, a run
+  with no `RABBITMQ_HOST` or `POSTGRES_HOST` skipped all 40 tests and exited 0, so it proved nothing. The README
+  now lists each file's needs, the `RABBITMQ_*`, `POSTGRES_*` and `NEO4J_*` variables, and the RabbitMQ and
+  PostgreSQL `docker run` commands CI uses. Contributors who ran the recipe without services must now start them.
+  No runtime behavior changes. (`8e0de25`)
+
 - `docs/runtime.md` and `docs/agent-tools.md` now carry a runnable example for each headline capability
   (`run_delivery`, `AsyncBatchEngine`, `WriteAdmission`, `AsyncPostgreSQLPool`, `HealthServer` and
   `search`), and the README links to them. They live in `docs/examples/`, the test suite executes every
