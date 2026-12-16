@@ -58,6 +58,10 @@ from common import setup_logging
 setup_logging("my-service")
 ```
 
+Runnable examples for `run_delivery`, `AsyncBatchEngine`, `WriteAdmission`, `AsyncPostgreSQLPool`
+and `HealthServer` are in [the runtime contract](docs/runtime.md#examples), and one for
+`groovemap-agent-tools` is in [its contract](docs/agent-tools.md#example). The test suite runs them.
+
 Keep both `[tool.uv.sources]` entries. `groovemap-runtime` and `groovemap-agent-tools` are not
 registered on PyPI or any other index, so the git source is the only place these names resolve.
 If a manifest loses an entry, or `pip` installs the pins without uv, the resolver looks the name

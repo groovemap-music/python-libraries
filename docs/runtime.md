@@ -35,6 +35,160 @@ compatibility promises.
 In particular, a leading-underscore helper is private even if an existing GrooveMap service still
 imports it during migration.
 
+## Examples
+
+Each example is a whole script from `docs/examples/`. The test suite runs every one as written, so
+they match the code. Each starts from `common`, the stable import surface.
+
+### Settle one delivery
+
+`run_delivery` runs your handler once and performs the single ack, nack or reject it asks for.
+
+```python
+import asyncio
+from contextlib import nullcontext
+from unittest.mock import AsyncMock
+
+from common import DeliveryResult, FailureKind, Settlement, run_delivery
+
+
+class Observer:  # hooks for tracing and metrics; the settlement itself does not depend on them
+    def consume(self, destination, headers):
+        return nullcontext()
+
+    def settled(self, *, entity, result, duration_s, span):
+        print(entity, result.outcome)
+
+
+async def store() -> DeliveryResult:  # the handler decides; run_delivery performs the one broker call
+    return DeliveryResult(Settlement.ACK, "stored")
+
+
+message = AsyncMock()  # stands in for a broker message with ack() and nack(requeue=...)
+classify = lambda error: FailureKind.TRANSIENT if isinstance(error, ConnectionError) else FailureKind.DETERMINISTIC
+result = asyncio.run(run_delivery(message, store, classifier=classify, observer=Observer(), destination="releases", entity="release"))
+assert result.settlement is Settlement.ACK
+message.ack.assert_awaited_once()
+```
+
+### Batch deliveries per key
+
+`AsyncBatchEngine` queues submitted deliveries by key and hands the sink one batch at a time.
+`flush` returns `True` only when nothing is pending.
+
+```python
+import asyncio
+from unittest.mock import AsyncMock, MagicMock
+
+from common import AsyncBatchEngine, BatchItemResult, BatchPolicy, FailureKind, Settlement
+
+
+written = []
+
+
+class Sink:
+    async def write(self, key, payloads):  # one call per batch: return one result per payload
+        written.extend(payloads)
+        return [BatchItemResult(Settlement.ACK, "stored") for _ in payloads]
+
+
+async def main() -> None:
+    policy = BatchPolicy(10, 0.05, 100, 1, 1, 0.1, 1.0, 2.0, 3, 3)  # sizes, intervals, backoff, retry limits
+    engine = AsyncBatchEngine(["release"], policy=policy, sink=Sink(), classifier=lambda e: FailureKind.TRANSIENT, observer=MagicMock())
+    messages = [AsyncMock() for _ in range(3)]  # stand in for broker messages
+    for record, message in zip("abc", messages):
+        await engine.submit("release", record, message)
+    assert await engine.flush("release")  # True: nothing is still pending
+    assert written == ["a", "b", "c"]
+    assert all(message.ack.await_count == 1 for message in messages)
+
+
+asyncio.run(main())
+```
+
+### Bound database writes
+
+`WriteAdmission` caps concurrent database work and lets shutdown wait for running callbacks.
+
+```python
+import asyncio
+
+from common import WriteAdmission
+
+
+async def main() -> None:
+    admission = WriteAdmission(2)  # at most 2 database writes at once: size it to the pool
+    running = peak = 0
+
+    async def callback() -> None:
+        nonlocal running, peak
+        async with admission.handler():  # tracks the whole callback so drain() can wait for it
+            async with admission.slot():  # take a slot before acquiring a connection
+                running += 1
+                peak = max(peak, running)
+                await asyncio.sleep(0.01)
+                running -= 1
+
+    await asyncio.gather(*(callback() for _ in range(6)))
+    assert peak == 2
+    assert await admission.drain(timeout=1.0)  # True: every callback has finished
+
+
+asyncio.run(main())
+```
+
+### Pool PostgreSQL connections
+
+`AsyncPostgreSQLPool` checks connections out with retries and a circuit breaker. This example needs
+a reachable server and the `postgres` extra; the test supplies a stand-in connection.
+
+```python
+import asyncio
+import os
+
+from common import AsyncPostgreSQLPool
+
+
+async def main() -> None:
+    pool = AsyncPostgreSQLPool(
+        {"host": os.environ.get("POSTGRES_HOST", "localhost"), "dbname": "groovemap", "user": "groovemap"},
+        min_connections=1,
+        max_connections=4,
+    )
+    await pool.initialize()
+    try:
+        async with pool.connection() as connection, connection.cursor() as cursor:
+            await cursor.execute("SELECT 1")
+            assert (await cursor.fetchone())[0] == 1
+    finally:
+        await pool.close()
+
+
+asyncio.run(main())
+```
+
+### Serve a health endpoint
+
+`HealthServer` answers `GET /health` with 200 only while `status` is `healthy`, and 503 otherwise.
+
+```python
+import json
+import urllib.request
+
+from common import HealthServer
+
+
+server = HealthServer(0, lambda: {"status": "healthy", "queue_depth": 0})  # port 0 picks a free port
+server.start_background()
+try:
+    port = server.server_address[1]
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as response:
+        assert response.status == 200  # any status but "healthy" answers 503
+        assert json.load(response)["status"] == "healthy"
+finally:
+    server.stop()
+```
+
 ## Delivery migration
 
 `run_delivery` makes exactly one handler attempt and is the terminal settlement authority for

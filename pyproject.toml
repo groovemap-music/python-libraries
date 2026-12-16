@@ -100,6 +100,7 @@ lines-after-imports = 2
 "**/__init__.py" = ["F401"]
 "tests/**/*.py" = ["PLC", "S105", "T201"]
 "scripts/*.py" = ["S108", "T201"]
+"docs/examples/*.py" = ["ARG", "B905", "E731", "SIM117", "T201"]
 
 [tool.mypy]
 python_version = "3.14"
