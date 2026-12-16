@@ -7,6 +7,8 @@ from pathlib import Path
 JUSTFILE = Path(__file__).resolve().parents[1] / "Justfile"
 RECIPE = re.compile(r"^(?P<name>[A-Za-z][\w-]*)(?: [^:\n]*)?:(?!=)")
 MAX_LENGTH = 85
+# `hygiene` is copied byte-for-byte from the automation repository (see test_publication_hygiene_wiring.py).
+VERBATIM = {"hygiene"}
 
 
 def _descriptions() -> dict[str, list[str]]:
@@ -33,7 +35,7 @@ def test_every_recipe_has_one_complete_short_description() -> None:
         text = comments[0]
         if not text[:1].isupper() or not text.endswith("."):
             problems.append(f"{name}: not a complete sentence ({text!r}); `just --list` shows only the last comment line")
-        if len(text) > MAX_LENGTH:
+        if len(text) > MAX_LENGTH and name not in VERBATIM:
             problems.append(f"{name}: {len(text)} characters, over {MAX_LENGTH}")
     assert not problems, "\n".join(problems)
 

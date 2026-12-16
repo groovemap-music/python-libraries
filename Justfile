@@ -9,7 +9,7 @@ setup:
     just hygiene --fetch
     uv sync --all-packages --all-extras --dev --frozen
 
-# Run CI's publication-hygiene check at the pinned reusable-ci.yml revision.
+# CI's required publication-hygiene step, at the revision this repository pins reusable-ci.yml to.
 hygiene *args:
     #!/usr/bin/env bash
     set -euo pipefail
