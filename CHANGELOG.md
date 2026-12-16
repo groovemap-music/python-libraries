@@ -9,6 +9,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Release notes
 
+- `docs/runtime.md` and `docs/agent-tools.md` now carry a runnable example for each headline capability
+  (`run_delivery`, `AsyncBatchEngine`, `WriteAdmission`, `AsyncPostgreSQLPool`, `HealthServer` and
+  `search`), and the README links to them. They live in `docs/examples/`, the test suite executes every
+  one, and a test fails if a page stops quoting its file. No runtime behavior changes. (`72e478d`)
+
 - The README and release policy now say that `groovemap-runtime` and `groovemap-agent-tools` are not registered on PyPI
   and that the `[tool.uv.sources]` git entries are the only thing that resolves them. A consumer that loses an
   entry, or installs the pins with a tool that ignores it, fails to resolve today and would pick up a same-name
