@@ -40,8 +40,6 @@ def test_contributing_commands_exist_in_the_justfile() -> None:
 
 
 def test_files_are_tracked_and_linked_from_the_readme() -> None:
-    assert {"SECURITY.md", "CONTRIBUTING.md"} <= _tracked() | {
-        f for f in ("SECURITY.md", "CONTRIBUTING.md") if (ROOT / f).exists()
-    }
+    assert {"SECURITY.md", "CONTRIBUTING.md"} <= _tracked()
     readme = (ROOT / "README.md").read_text()
     assert "(SECURITY.md)" in readme and "(CONTRIBUTING.md)" in readme
