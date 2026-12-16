@@ -11,6 +11,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - Importing an optional-dependency export such as `common.AsyncPostgreSQLPool`, `common.ResilientNeo4jDriver` or `common.AsyncResilientRabbitMQ` from a base install now raises `ModuleNotFoundError` saying to install `groovemap-runtime[postgres]` (or `[neo4j]`, `[rabbitmq]`, `[otel]`, `[metrics]`). It was a bare `No module named 'psycopg'`. The exception type and `name` are unchanged. (`0f2369a`)
 
+- The repository now has a `SECURITY.md`, which sends vulnerability reports to GitHub private vulnerability
+  reporting instead of a public issue, and a `CONTRIBUTING.md` with the `mise install`, `just setup` and
+  `just check` steps. The README links both. No runtime behavior changes. (`7dc4fbc`)
+
 - The README now spends its space on using the libraries. The recipe matrix, the publication-hygiene pin, the
   integration-test setup and the release rehearsal moved to `docs/maintaining.md`, and the finished credential
   migration note moved from `private-package-auth.md` in the repository root to `docs/history/`. Update any link
