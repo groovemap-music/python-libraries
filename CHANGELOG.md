@@ -15,6 +15,11 @@ project uses [Semantic Versioning](https://semver.org/).
   integration-test setup and the release rehearsal moved to `docs/maintaining.md`, and the finished credential
   migration note moved from `private-package-auth.md` in the repository root to `docs/history/`. Update any link
   to the old path. No runtime behavior changes. (`a36c00b`)
+- `parse_postgres_host_port` and `POSTGRES_PORT` now reject a port that is not an integer in `1..65535` with a
+  `ValueError` naming the setting, the way `VALKEY_DB` does. Before this, `host:99999` and `host:-5` were passed
+  through and `host:abc` silently became 5432. The host is now stripped, so `" host : 6432 "` gives `("host", 6432)`.
+  A blank port still uses the default. A deployment with a bad port in `POSTGRES_HOST` or `POSTGRES_PORT` that used
+  to start now fails at start-up. (`c083415`)
 
 - `just test-integration` now fails when any of the six integration test files ran no test. Before this, a run
   with no `RABBITMQ_HOST` or `POSTGRES_HOST` skipped all 40 tests and exited 0, so it proved nothing. The README
