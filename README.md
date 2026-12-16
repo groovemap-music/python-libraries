@@ -99,6 +99,7 @@ Only `VALKEY_*` variables are read.
 
 Install [mise](https://mise.jdx.dev/) and run `mise install`, `just setup` and `just check`. The recipe
 surface, the integration tests and the release rehearsal are in [maintaining the libraries](docs/maintaining.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the guide and [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ## Vendored design vocabularies
 
