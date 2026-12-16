@@ -64,8 +64,10 @@ test:
 # CI calls this capability name; keep one canonical unit-test and coverage command body.
 coverage: test
 
+# Fails when a file's integration tests were all skipped, which pytest alone reports as success.
 test-integration:
-    uv run pytest -m integration
+    uv run pytest -m integration --junitxml=.pytest_cache/integration-junit.xml
+    uv run python scripts/check-integration-ran.py .pytest_cache/integration-junit.xml
 
 build:
     uv build --all-packages --out-dir dist --clear
