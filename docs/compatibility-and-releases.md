@@ -121,7 +121,7 @@ Each bump gets its annotated `v$version` tag at merge, on the bump commit as it 
 Commitizen finds the previous release by that tag, so until it exists `just bump-preview`, and
 with it `just check`, fails with `No tag found to do an incremental changelog`. Right after a
 release no commit needs a bump yet; `bump-preview` treats that result (Commitizen exit 3,
-`NO_COMMITS_FOUND`, or 21, `NO_COMMITS_TO_BUMP`) as a pass. Tags stay local: only the release
+`NO_COMMITS_FOUND`, or 21, `NO_COMMITS_TO_BUMP`) as a pass. One more state passes: the version is bumped but not yet tagged, which is where every release sits between its bump landing and its tag. `scripts/bump-preview.py` accepts it only when an earlier release tag is reachable and the newest non-merge commit on the first-parent line is the `bump: version X → <version>` commit; it prints `release v<version> pending tag`. Any other untagged version, a commit after the bump, or a repository with no release tag at all still gets the Commitizen result unchanged. Tags stay local: only the release
 owner pushes a tag, as part of an approved release.
 
 The exact version requirement documents intent; uv does not enforce it against a git source.
