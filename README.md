@@ -6,7 +6,7 @@ two independently buildable distributions with one synchronized version:
 
 | Distribution | Import surface | Responsibility |
 | --- | --- | --- |
-| `groovemap-runtime` | `common` | Health server, logging, telemetry; normalization; retries and delivery; database and broker resilience; media, identity, event, and identifier helpers |
+| `groovemap-runtime` | `common` (or `groovemap_runtime`) | Health server, logging, telemetry; normalization; retries and delivery; database and broker resilience; media, identity, event, and identifier helpers |
 | `groovemap-agent-tools` | `common.agent_tools` | Framework-neutral catalog query tools used by the API and MCP server |
 
 The runtime's base install is dependency-light. An extra is an optional dependency group, such
@@ -56,6 +56,19 @@ Run `uv lock` to record the resolved commit, then import from `common`:
 from common import setup_logging
 
 setup_logging("my-service")
+```
+
+`common` is a generic top-level name. The runtime installs it, and so does any other package that
+ships a `common/` directory, so two such packages in one environment overwrite each other's files.
+GrooveMap services keep using `common`, and it stays supported. `groovemap_runtime` is the same
+package under a name nothing else uses, and it is the preferred import for new code and for any
+environment that also carries a third-party `common`. It is an alias, not a copy:
+`groovemap_runtime.config` is the same module object as `common.config`, so either spelling works
+and they never disagree. `common.agent_tools` is also reachable as `groovemap_runtime.agent_tools`.
+`common` is not scheduled for removal.
+
+```python
+from groovemap_runtime import setup_logging
 ```
 
 Runnable examples for `run_delivery`, `AsyncBatchEngine`, `WriteAdmission`, `AsyncPostgreSQLPool`
