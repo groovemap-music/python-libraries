@@ -178,8 +178,9 @@ def resolve_postgres_pool_sizes(default_min: int, default_max: int) -> tuple[int
     """
     min_size = _coerce_pool_size(getenv("POSTGRES_POOL_MIN_SIZE"), default_min)
     max_size = _coerce_pool_size(getenv("POSTGRES_POOL_MAX_SIZE"), default_max)
+    # Env values are already >= 1; the clamps also hold the contract for caller defaults below 1.
     max_size = max(max_size, 1)
-    min_size = min(min_size, max_size)
+    min_size = max(min(min_size, max_size), 1)
     return min_size, max_size
 
 
