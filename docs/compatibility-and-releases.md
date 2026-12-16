@@ -102,6 +102,15 @@ version that tag takes for them (the next minor on 0.x, the next major from 1.0)
 lists them. So a break the recorded surface cannot see still has to carry its bump, and a commit
 that is not breaking must not say it is.
 
+The distribution names are not registered on PyPI or any other index (checked 2026-12-14:
+`https://pypi.org/pypi/groovemap-runtime/json` and `.../groovemap-agent-tools/json` both return
+404, and `just audit` reports them as "not found on PyPI"). The git source in `[tool.uv.sources]`
+is the only thing that makes `groovemap-runtime==<version>` resolvable, including the requirement
+`groovemap-agent-tools` carries on the runtime. A consumer that drops the source entry, or installs
+with a tool that ignores it, fails to resolve today and is exposed to a same-name upload later.
+Claiming the names is a publish step and needs the release owner's approval, like tagging does;
+until then the README tells consumers to keep both source entries.
+
 Raising the version does not break a consumer in place: it keeps the commit it pins. A consumer
 that moves its commit pin past the bump raises its version requirement in the same change, which
 is where it reads the breaking entries in the changelog. Moving the consumers in the compatibility
