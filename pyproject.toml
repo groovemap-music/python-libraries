@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "groovemap-runtime"
-version = "0.3.1"
+version = "0.3.2"
 description = "Runtime resilience, health, normalization, and observability primitives for GrooveMap services"
 authors = [{name = "Robert Wlodarczyk", email = "robert@simplicityguy.com"}]
 readme = "README.md"
