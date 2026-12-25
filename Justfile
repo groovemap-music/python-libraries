@@ -14,15 +14,12 @@ hygiene *args:
     #!/usr/bin/env bash
     set -euo pipefail
     set -- {{args}}
-    pin="$(cat .github/workflows/*.yml | sed -nE 's#^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]*groovemap-music/automation/\.github/workflows/reusable-ci\.yml@([^[:space:]]+).*#\2#p' | sort -u)"
-    if [[ ! "$pin" =~ ^[0-9a-f]{40}$ ]]; then
-      echo "ERROR .github/workflows/*.yml must pin reusable-ci.yml to exactly one full commit SHA" >&2
-      exit 2
-    fi
+    pin="$(python3 -I scripts/verify-automation-pin.py reusable-ci.yml)"
     cache="$(git rev-parse --git-common-dir)/publication-hygiene"
     script="$cache/$pin.py"
     if [[ "${1:-}" == --fetch ]]; then
       if [[ ! -s "$script" ]]; then
+        pin="$(python3 -I scripts/verify-automation-pin.py --verify reusable-ci.yml)"
         mkdir -p "$cache"
         work="$(mktemp -d "$cache/fetch.XXXXXX")"
         trap 'rm -rf "$work"' EXIT
@@ -99,6 +96,7 @@ secret-scan:
 automation-check:
     actionlint .github/workflows/*.yml
     uv run python scripts/check-automation.py
+    python3 -I scripts/verify-automation-pin.py
     python3 -I scripts/check-release-permissions.py
 
 # Fail unless uv is the .mise.toml pin and every uv.lock has its lock revision.

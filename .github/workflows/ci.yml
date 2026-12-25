@@ -12,8 +12,19 @@ permissions:
   contents: read
 
 jobs:
+  automation-pin:
+    name: Automation pin
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -I scripts/verify-automation-pin.py --verify
+
   required:
-    uses: groovemap-music/automation/.github/workflows/reusable-ci.yml@8e00573c94eac5e4f9a5cad6b989b51f6572fde5
+    uses: groovemap-music/automation/.github/workflows/reusable-ci.yml@8e00573c94eac5e4f9a5cad6b989b51f6572fde5 # v0.1.0
     with:
       runner: ubuntu-24.04
       language: python
@@ -25,16 +36,7 @@ jobs:
 
         start_rabbitmq() {
           docker rm -f -v python-libraries-rabbitmq >/dev/null 2>&1 || true
-          docker run --detach \
-            --name python-libraries-rabbitmq \
-            --hostname python-libraries-rabbitmq \
-            --user rabbitmq \
-            --publish 5672:5672 \
-            --publish 15672:15672 \
-            --env RABBITMQ_DEFAULT_USER=groovemap \
-            --env RABBITMQ_DEFAULT_PASS=groovemap \
-            --env "RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=-rabbitmq_management disable_management_stats false" \
-            rabbitmq:4-management@sha256:ffd1b50c522ad20172ffd6716a2f41db375c7269560c8f3fb9a694e210ef0852
+          docker run --detach --name python-libraries-rabbitmq --hostname python-libraries-rabbitmq --user rabbitmq --publish 5672:5672 --publish 15672:15672 --env RABBITMQ_DEFAULT_USER=groovemap --env RABBITMQ_DEFAULT_PASS=groovemap --env "RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=-rabbitmq_management disable_management_stats false" rabbitmq:4-management@sha256:ffd1b50c522ad20172ffd6716a2f41db375c7269560c8f3fb9a694e210ef0852
         }
 
         wait_for_rabbitmq() {
@@ -73,13 +75,7 @@ jobs:
         # The batch engine's channel-loss tests need PostgreSQL as well as the broker; without it
         # they skip, and only a mock would be left to catch a regression.
         docker rm -f -v python-libraries-postgres >/dev/null 2>&1 || true
-        docker run --detach \
-          --name python-libraries-postgres \
-          --publish 5432:5432 \
-          --env POSTGRES_USER=groovemap \
-          --env POSTGRES_PASSWORD=groovemap \
-          --env POSTGRES_DB=groovemap \
-          postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
+        docker run --detach --name python-libraries-postgres --publish 5432:5432 --env POSTGRES_USER=groovemap --env POSTGRES_PASSWORD=groovemap --env POSTGRES_DB=groovemap postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
         postgres_ready=false
         for attempt in $(seq 1 30); do
           if docker exec python-libraries-postgres pg_isready --quiet --host 127.0.0.1 --username groovemap --dbname groovemap; then
