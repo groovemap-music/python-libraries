@@ -132,7 +132,7 @@ permissions:
   id-token: write
 jobs:
   release:
-    uses: groovemap-music/automation/.github/workflows/reusable-release.yml@233a6a1d2c29f8c8fe6a7c36b19dc385936a044c
+    uses: groovemap-music/automation/.github/workflows/reusable-release.yml@0123456789abcdef0123456789abcdef01234567 # v0.0.1
 """
 
 

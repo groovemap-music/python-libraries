@@ -8,10 +8,12 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# The `hygiene` recipe is copied unchanged from automation's interface guide ("Run publication
-# hygiene locally"). Its block (comment through the `exec` line) must stay byte-identical to the
-# documented recipe, so this digest is the only thing that may change it, and only in step with it.
-DOCUMENTED_HYGIENE_RECIPE_SHA256 = "0b09f84286a595276841a08ab99f3572495ce9f69f1b605807d60a9b91c063a6"
+# The `hygiene` recipe is automation's interface guide recipe ("Run publication hygiene locally"),
+# with one deliberate local change: it reads the pin through scripts/verify-automation-pin.py, and
+# `--fetch` verifies that the SHA is the commit its `# vX.Y.Z` tag peels to before fetching it. Its
+# block (comment through the `exec` line) must stay byte-identical to that, so this digest is the
+# only thing that may change it, and only in step with the documented recipe.
+DOCUMENTED_HYGIENE_RECIPE_SHA256 = "5436a119361c2e8018411fd81075ab5183578d5b768e51b980c72f5950cf71d1"
 
 
 def hygiene_recipe(justfile: str) -> str:
@@ -26,7 +28,7 @@ def hygiene_recipe(justfile: str) -> str:
 
 
 def test_hygiene_recipe_is_the_documented_recipe_verbatim() -> None:
-    """The recipe is copied unchanged; any edit must be a deliberate, re-documented change."""
+    """The recipe is the documented one plus the pin verification; any edit must be a deliberate, re-documented change."""
     block = hygiene_recipe((ROOT / "Justfile").read_text(encoding="utf-8"))
 
     assert hashlib.sha256(block.encode("utf-8")).hexdigest() == DOCUMENTED_HYGIENE_RECIPE_SHA256

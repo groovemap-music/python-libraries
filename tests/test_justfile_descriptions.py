@@ -7,7 +7,7 @@ from pathlib import Path
 JUSTFILE = Path(__file__).resolve().parents[1] / "Justfile"
 RECIPE = re.compile(r"^(?P<name>[A-Za-z][\w-]*)(?: [^:\n]*)?:(?!=)")
 MAX_LENGTH = 85
-# `hygiene` is copied byte-for-byte from the automation repository (see test_publication_hygiene_wiring.py).
+# `hygiene` is copied from the automation repository (see test_publication_hygiene_wiring.py).
 VERBATIM = {"hygiene"}
 
 

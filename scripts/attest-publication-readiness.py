@@ -17,10 +17,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "groovemap-music/python-libraries"
 REPOSITORY_URL = f"https://github.com/{REPOSITORY}"
-AUTOMATION_REVISIONS = {
-    "ci.yml": "8e00573c94eac5e4f9a5cad6b989b51f6572fde5",
-    "release.yml": "8e00573c94eac5e4f9a5cad6b989b51f6572fde5",
-}
+AUTOMATION_PIN = re.compile(r"groovemap-music/automation/[^@\s]+@([0-9a-f]{40}) # (v[0-9]+\.[0-9]+\.[0-9]+)$", re.MULTILINE)
 FORBIDDEN_HISTORY_PATHS = (
     re.compile(r"(^|/)\.planning(/|$)"),
     re.compile(r"(^|/)docs/superpowers/(plans|specs)(/|$)"),
@@ -117,14 +114,16 @@ def validate_current_tree() -> dict[str, Any]:
 def validate_automation() -> dict[str, Any]:
     """Record the immutable shared automation callers."""
     workflows = {}
+    revisions = {}
     for name in ("ci.yml", "release.yml"):
         path = ROOT / ".github/workflows" / name
         text = path.read_text()
-        revisions = set(re.findall(r"groovemap-music/automation/[^@\s]+@([0-9a-f]{40})", text))
-        assert revisions == {AUTOMATION_REVISIONS[name]}
+        found = set(AUTOMATION_PIN.findall(text))
+        assert len(found) == 1, f"{name} must pin every automation call to one `@<sha> # vX.Y.Z`"
+        revisions[name] = found.pop()[0]
         workflows[name] = digest(path)
     return {
-        "revisions": AUTOMATION_REVISIONS,
+        "revisions": revisions,
         "workflow_sha256": workflows,
     }
 

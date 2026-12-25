@@ -33,10 +33,33 @@ body.
 
 `hygiene` is a repository extension: the recipe from automation's
 [Run publication hygiene locally](https://github.com/groovemap-music/automation/blob/main/docs/interfaces.md#run-publication-hygiene-locally),
-copied unchanged. It runs the publication-hygiene script that CI runs, fetched at the commit
+copied, except that it reads and verifies the pin through the verifier above. It runs the publication-hygiene script that CI runs, fetched at the commit
 `.github/workflows/ci.yml` pins `reusable-ci.yml` to. `just setup` fetches it (`just hygiene --fetch`)
 into the Git directory; `just check` runs it offline over the worktree and every commit not on
 `origin/main`. After a pin change, run `just setup` again; until then the recipe exits 2.
+
+## Automation pin
+
+Both workflows call `groovemap-music/automation` at one release, pinned as
+`@<40 lowercase hex> # vX.Y.Z` (today `8e00573c94eac5e4f9a5cad6b989b51f6572fde5 # v0.1.0`). Dependabot
+moves the SHA and the comment together; the repository checks validate the shape, not a fixed SHA.
+
+`scripts/verify-automation-pin.py` guards the pin. Offline (`just automation-check`) it fails closed on
+any line naming the automation that is not exactly that shape, and on anything that could hide a
+reference: backslashes anywhere (so workflow scripts keep their commands on one line), bare carriage returns,
+tab indentation, explicit `?`/`:` keys, and quoted, flow or anchored `uses:` syntax. With `--verify` it runs
+`git ls-remote https://github.com/groovemap-music/automation.git refs/tags/vX.Y.Z refs/tags/vX.Y.Z^{}`
+and requires the pinned SHA to be the commit the tag peels to (the `^{}` line for an annotated tag,
+the direct line for a lightweight one; no output means the tag is missing). The SHA is never resolved
+directly, because that would also resolve fork commits. `just hygiene --fetch` and
+`scripts/check-release-permissions.py` verify the pin before they fetch any automation code, and
+fetch exactly the verified SHA.
+
+CI runs the same verifier in a caller-owned job, `Automation pin` in `.github/workflows/ci.yml`
+(read-only `contents`, no secrets, `actions/checkout` with `persist-credentials: false`, the runner's
+own `python3`). **Repository ruleset:** `Automation pin` must be a required status check. That is a
+repository setting, so the operator makes it; nothing in this repository does. `.github/CODEOWNERS`
+covers `.github/workflows/` and the verifier.
 
 Network access and publishing stay outside `just check`. `audit` needs current vulnerability
 data, while `bump`, `release-dry-run`, and `publication-readiness` remain local-only; none publishes,

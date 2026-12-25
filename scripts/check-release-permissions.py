@@ -20,7 +20,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CALLER = ".github/workflows/release.yml"
-USES = re.compile(r"^\s*uses:\s*groovemap-music/automation/(\.github/workflows/[\w.-]+\.yml)@([0-9a-f]{40})\s*$", re.MULTILINE)
+USES = re.compile(
+    r"^[ \t]*uses:[ \t]+groovemap-music/automation/(\.github/workflows/[\w.-]+\.yml)@([0-9a-f]{40}) # v[0-9]+\.[0-9]+\.[0-9]+[ \t]*$", re.MULTILINE
+)
+VERIFIER = ROOT / "scripts/verify-automation-pin.py"
 LEVEL = {"none": 0, "read": 1, "write": 2}
 ALL = {"read-all": "read", "write-all": "write"}
 SCOPES = [
@@ -80,6 +83,9 @@ def fetch(path: str, pin: str, root: Path = ROOT) -> str:
     common = Path(_git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=root).strip())
     cache = common / "release-permissions" / pin / path
     if not cache.is_file():
+        verified = subprocess.run([sys.executable, "-I", str(VERIFIER), "--verify"], check=False, capture_output=True, text=True)  # noqa: S603
+        if verified.returncode != 0:
+            raise SystemExit(verified.stderr.strip() or "ERROR automation pin is not verified; refusing to fetch it")
         cache.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=cache.parent) as work:
             source = f"--git-dir={work}/source"
@@ -95,7 +101,7 @@ def main(argv: list[str]) -> int:
     caller = (ROOT / CALLER).read_text(encoding="utf-8")
     called = USES.search(caller)
     if not called:
-        sys.stderr.write(f"ERROR {CALLER} must call a groovemap-music/automation reusable workflow at a full commit SHA\n")
+        sys.stderr.write(f"ERROR {CALLER} must call a groovemap-music/automation reusable workflow at a full commit SHA with a `# vX.Y.Z` comment\n")
         return 1
     callee = Path(argv[argv.index("--callee") + 1]).read_text(encoding="utf-8") if "--callee" in argv else fetch(called.group(1), called.group(2))
     found = shortfalls(caller, callee)
