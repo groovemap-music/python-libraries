@@ -216,20 +216,100 @@ def test_a_bumped_release_waiting_for_its_tag_passes(repository: Repository) -> 
     assert "release v0.2.0 pending tag" in results[0].stdout
 
 
-def test_a_merge_after_the_bump_still_passes(repository: Repository) -> None:
+def _merge_branch(repo: Repository, name: str, message: str, *, start: str = "main", body: str = "") -> None:
+    """Commit `message` on a new branch off `start` and merge it into `main` with a merge commit."""
+    repo.git("switch", "--quiet", "--create", name, start)
+    (repo.root / f"{name}.txt").write_text(f"{name}\n")
+    repo.git("add", "-A")
+    repo.git("commit", "--quiet", "-m", message + (f"\n\n{body}" if body else ""))
+    repo.git("switch", "--quiet", "main")
+    repo.git("merge", "--quiet", "--no-ff", "-m", f"chore(merge): {name}", name)
+
+
+def _bumped_on_branch(repo: Repository) -> None:
+    """Land `bump: version 0.1.0 → 0.2.0` on main through a merge commit, as releases do here."""
+    repo.git("switch", "--quiet", "--create", "release")
+    repo.commit("feat: add an optional limit to search()")
+    repo.set_version("0.2.0")
+    repo.commit("bump: version 0.1.0 → 0.2.0")
+    repo.git("switch", "--quiet", "main")
+    repo.git("merge", "--quiet", "--no-ff", "-m", "chore(merge): release", "release")
+
+
+def _passes(repo: Repository) -> bool:
+    return "release v0.2.0 pending tag" in _run_bump_preview(repo.root)[0].stdout
+
+
+def test_a_merged_bump_on_the_second_parent_passes(repository: Repository) -> None:
+    """Releases land with a merge commit, so the bump is the tip of the merge's second parent."""
+    (repository.root / "main.txt").write_text("main\n")
+    repository.git("add", "-A")
+    repository.git("commit", "--quiet", "-m", "docs: explain the pool")
+    _bumped_on_branch(repository)
+
+    results = _run_bump_preview(repository.root)
+
+    assert [result.returncode for result in results] == [0, 0], results[-1].stderr
+    assert "release v0.2.0 pending tag" in results[0].stdout
+
+
+def test_a_bump_merged_through_an_epic_branch_passes(repository: Repository) -> None:
+    """A bead branch merged into an epic branch, merged into main: the second parent's tip is a merge."""
+    repository.git("switch", "--quiet", "--create", "epic")
+    repository.git("switch", "--quiet", "--create", "bead")
     repository.commit("feat: add an optional limit to search()")
     repository.set_version("0.2.0")
     repository.commit("bump: version 0.1.0 → 0.2.0")
-    repository.git("switch", "--quiet", "--create", "side", "HEAD~1")
+    repository.git("switch", "--quiet", "epic")
+    repository.git("merge", "--quiet", "--no-ff", "-m", "chore(merge): bead", "bead")
+    repository.git("switch", "--quiet", "main")
+    repository.git("merge", "--quiet", "--no-ff", "-m", "chore(merge): epic", "epic")
+
+    assert _passes(repository)
+
+
+def test_a_fix_merged_after_the_bump_fails(repository: Repository) -> None:
+    _bumped_on_branch(repository)
+    _merge_branch(repository, "later", "fix: a real fix after the bump")
+
+    assert not _passes(repository)
+
+
+def test_a_fix_merged_beside_the_bump_fails(repository: Repository) -> None:
+    """Branched before the bump, merged after it: the fix is not in the bump's history."""
+    repository.git("branch", "side")
+    _bumped_on_branch(repository)
+    repository.git("switch", "--quiet", "side")
     (repository.root / "side.txt").write_text("side\n")
     repository.git("add", "-A")
     repository.git("commit", "--quiet", "-m", "fix: close the pool on shutdown")
     repository.git("switch", "--quiet", "main")
     repository.git("merge", "--quiet", "--no-ff", "-m", "chore(merge): side", "side")
 
+    assert not _passes(repository)
+
+
+def test_a_docs_commit_with_a_breaking_change_footer_fails(repository: Repository) -> None:
+    _bumped_on_branch(repository)
+    _merge_branch(repository, "later", "docs: describe the new flow", body="BREAKING CHANGE: the flow changed")
+
+    assert not _passes(repository)
+
+
+def test_a_commit_that_does_not_raise_the_version_merged_after_the_bump_passes(repository: Repository) -> None:
+    _bumped_on_branch(repository)
+    _merge_branch(repository, "later", "ci: let the preview pass on a merged bump")
+
+    assert _passes(repository)
+
+
+def test_a_second_bump_after_the_first_fails(repository: Repository) -> None:
+    _bumped_on_branch(repository)
+    repository.commit("bump: version 0.2.0 → 0.2.1")
+
     results = _run_bump_preview(repository.root)
 
-    assert "release v0.2.0 pending tag" in results[0].stdout
+    assert "pending tag" not in results[0].stdout
 
 
 def test_an_untagged_version_without_a_bump_commit_still_fails(repository: Repository) -> None:
@@ -250,6 +330,17 @@ def test_a_commit_after_the_bump_still_fails(repository: Repository) -> None:
     results = _run_bump_preview(repository.root)
 
     assert "pending tag" not in results[0].stdout
+
+
+def test_a_commit_that_does_not_raise_the_version_may_follow_the_bump(repository: Repository) -> None:
+    repository.set_version("0.2.0")
+    repository.commit("bump: version 0.1.0 → 0.2.0")
+    repository.commit("ci: let the preview pass on a merged bump")
+
+    results = _run_bump_preview(repository.root)
+
+    assert [result.returncode for result in results] == [0, 0], results[-1].stderr
+    assert "release v0.2.0 pending tag" in results[0].stdout
 
 
 def test_a_bump_to_another_version_does_not_count(repository: Repository) -> None:
