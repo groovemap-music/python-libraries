@@ -303,10 +303,12 @@ class AsyncBatchEngine[KeyT, PayloadT]:
         queue.extendleft(reversed(items))
 
     def _delay(self, attempt: int) -> float:
-        return min(
-            self._policy.backoff_max_s,
-            self._policy.backoff_initial_s * self._policy.backoff_multiplier ** max(0, attempt - 1),
-        )
+        try:
+            delay = self._policy.backoff_initial_s * self._policy.backoff_multiplier ** max(0, attempt - 1)
+        except OverflowError:
+            # A long outage: the power no longer fits a float, and the cap is what applies anyway.
+            return self._policy.backoff_max_s if self._policy.backoff_initial_s else 0.0
+        return min(self._policy.backoff_max_s, delay)
 
     def _retry(self, key: KeyT, kind: FailureKind, attempt: int, delay_s: float, span: Any) -> None:
         with contextlib.suppress(Exception):
@@ -579,6 +581,15 @@ class AsyncBatchEngine[KeyT, PayloadT]:
             except asyncio.CancelledError:
                 if not any(item in self._queues[key] for item in items):
                     self._restore(key, items)
+                raise
+            except Exception:
+                # The classifier or the delay raised after the pop. _settle never raises an ordinary
+                # error, so a batch that is not queued here was neither settled nor restored.
+                if not any(item in self._queues[key] for item in items):
+                    self._restore(key, items)
+                    self._batch_sizes[key] = max(self._policy.min_batch_size, self._batch_sizes[key] // 2)
+                    # Hold off, so a classifier that always raises cannot become a hot loop.
+                    self._retry_at[key] = monotonic() + self._policy.backoff_max_s
                 raise
             finally:
                 if acquired:

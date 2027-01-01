@@ -226,7 +226,11 @@ class ExponentialBackoff:
 
     def get_delay(self, retry_count: int) -> float:
         """Calculate delay for given retry count."""
-        delay = min(self.initial_delay * (self.exponential_base**retry_count), self.max_delay)
+        try:
+            delay = min(self.initial_delay * (self.exponential_base**retry_count), self.max_delay)
+        except OverflowError:
+            # The power no longer fits a float; the cap is what applies anyway.
+            delay = self.max_delay if self.initial_delay else 0.0
 
         if self.jitter:
             # Add random jitter (0-25% of delay)
