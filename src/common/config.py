@@ -424,6 +424,7 @@ def json_serializer(msg: dict[str, Any], **_kwargs: Any) -> str:
 
     meteorjson replaces orjson, whose 3.13.0 release carries open heap-overflow advisories in
     ``orjson.dumps()`` (PYSEC-2026-4403 to PYSEC-2026-4406) with no fixed version.
+    It is a temporary fork whose maintenance ends on 2027-05-31; see docs/runtime.md for the exit.
     """
     option = meteorjson.OPT_SORT_KEYS | meteorjson.OPT_PASSTHROUGH_DATACLASS
     return meteorjson.dumps(msg, option=option, default=_json_default).decode("utf-8")

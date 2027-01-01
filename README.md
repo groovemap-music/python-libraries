@@ -30,7 +30,7 @@ distribution installs a console command. See the local package contracts for the
 
 ## Use the libraries in a service
 
-Nothing is published to a package registry yet. Consumers depend on an immutable commit of this
+Nothing is published to a package registry yet. Consumers depend on a release tag of this
 repository, plus the exact version, in their `pyproject.toml`:
 
 ```toml
@@ -41,15 +41,17 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-groovemap-runtime = { git = "https://github.com/groovemap-music/python-libraries.git", rev = "<commit-sha>" }
-groovemap-agent-tools = { git = "https://github.com/groovemap-music/python-libraries.git", subdirectory = "agent-tools", rev = "<commit-sha>" }
+groovemap-runtime = { git = "https://github.com/groovemap-music/python-libraries.git", tag = "v<version>" }
+groovemap-agent-tools = { git = "https://github.com/groovemap-music/python-libraries.git", subdirectory = "agent-tools", tag = "v<version>" }
 ```
 
-Replace `<version>` with the version in this repository's `pyproject.toml` and `<commit-sha>`
-with the full commit hash to pin. uv installs the version the pinned commit declares and does not
-enforce `==<version>` against a git source, so when you move `<commit-sha>`, set `<version>` to the
-version at that commit and read the `uv.lock` version change: a new minor version on 0.x means the
-public API broke (see the [release policy](docs/compatibility-and-releases.md#breaking-changes-carry-their-version-bump)).
+Replace `<version>` with a version listed in the [changelog](CHANGELOG.md); each one has a `v<version>`
+tag. uv does not enforce `==<version>` against a git source: it installs whatever version the tagged
+commit declares (a consumer that asked for `==0.1.0` from a commit at 0.3.2 got 0.3.2 with no
+warning). Putting the same version in both the requirement and the tag keeps it visible in your own
+`pyproject.toml`, so a change of tag is a change of version in the diff you review. Read the
+`uv.lock` version change too: a new minor version on 0.x means the public API broke (see the
+[release policy](docs/compatibility-and-releases.md#breaking-changes-carry-their-version-bump)).
 Run `uv lock` to record the resolved commit, then import from `common`:
 
 ```python

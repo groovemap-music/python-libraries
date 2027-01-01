@@ -471,6 +471,16 @@ The configuration helpers deliberately remain small:
   meteorjson: compact, keys sorted, non-ASCII written as UTF-8, NaN and infinity as
   `null`, dates and times as ISO 8601, enums by value, dataclasses as objects, exceptions as
   `"Type: message"` and anything else by `str()`. The runtime does not depend on orjson.
+- **meteorjson is a temporary fork, and its maintenance ends on 2027-05-31.** Trail of Bits
+  published it as a stopgap for the orjson 3.13.0 heap-overflow advisories (PYSEC-2026-4403 to
+  PYSEC-2026-4406) and commits to a six-month maintenance window. Every log record passes through
+  it, so before that date the runtime must leave it: move to orjson once a release fixes those
+  advisories, or to the standard library `json` (slower, same output once sorted keys, compact
+  separators, `ensure_ascii=False` and the `null` for NaN and infinity are set). The dependency
+  has no fixed cut-off date in `[tool.uv]`: the default seven-day cooldown applies, so a relock
+  picks up later meteorjson releases, including security fixes.
+  `tests/test_json_security.py::test_meteorjson_is_replaced_before_its_maintenance_ends` fails
+  after 2027-04-30 while `meteorjson` is still a dependency, which leaves a month to switch.
 - `LOG_FILE` overrides the `log_file` argument when set to a path; `LOG_FILE=` (empty) disables
   file logging entirely. If the log file's directory cannot be created or the file cannot be
   opened (for example `/logs` outside a container), `setup_logging` keeps console logging, skips
