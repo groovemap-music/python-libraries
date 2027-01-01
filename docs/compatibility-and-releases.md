@@ -83,12 +83,24 @@ and whether it has a default), and the public members of each class. The check f
 
 - the code breaks the recorded surface (a name, class member, or keyword argument removed, a
   positional parameter moved, a new required parameter, `*args` or `**kwargs` dropped, a kind or
-  value type changed) and the version has not taken the bump above;
+  value type changed, a function that turned async or the reverse, a dropped base class such as an
+  exception's, a changed constant or enum value (tuples and frozensets of plain values included), a
+  new method on an exported `Protocol`, a changed `__call__`, `__enter__`/`__exit__`, `__aenter__`/`__aexit__`,
+  `__iter__`/`__aiter__` or `__await__`, an exported name that moved to another module while its old
+  path stopped reaching it, or a name the recording holds that no longer exists) and the
+  version has not taken the bump above;
+- the same breaks appear against the recording in the newest release tag reachable from `HEAD`, so
+  deleting or hand-editing `docs/public-api.json` does not hide one (`--write` also refuses while the
+  file is missing and that tag has one: restore it with `git checkout <tag> -- docs/public-api.json`);
 - the recording is out of date for any other reason. A compatible change to the surface, such as
   a new name or a new optional parameter, re-records it with `just public-api-record` and commits
   the result, so the recording always lists everything a commit at that version offered.
 
-The check does not compare annotations, return shapes, default values, or behavior. Those remain
+The recording also lists the names services import by their module path (`SERVICE_IMPORTS`; see
+`docs/runtime.md`).
+
+The check does not compare annotations, return shapes, default values, or behavior beyond the
+values of exported constants and enum members. Those remain
 the reviewer's call; when one of them breaks a caller, mark the commit `!` and run `just bump`
 the same way. Compatible changes record themselves under `## Unreleased` in the changelog and
 leave both versions alone.

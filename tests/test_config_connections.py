@@ -99,7 +99,7 @@ def test_parse_postgres_host_port_rejects_bad_ports(value: str) -> None:
 def test_build_postgres_connstr_rejects_a_bad_postgres_port(monkeypatch: pytest.MonkeyPatch, port: str) -> None:
     _set(monkeypatch, {"POSTGRES_PORT": port})
     with pytest.raises(ValueError, match="POSTGRES_PORT"):
-        config._build_postgres_connstr()
+        config.get_postgres_hostport()
 
 
 def test_parse_postgres_host_port_defaults_to_the_standard_port() -> None:
@@ -129,7 +129,7 @@ def test_parse_postgres_host_port_defaults_to_the_standard_port() -> None:
 )
 def test_build_postgres_connstr(monkeypatch: pytest.MonkeyPatch, settings: dict[str, str], expected: str) -> None:
     _set(monkeypatch, settings)
-    assert config._build_postgres_connstr() == expected
+    assert config.get_postgres_hostport() == expected
 
 
 @pytest.mark.parametrize("host", ["db", "pgbouncer:6432", "::1", "[::1]:6432", "2001:db8::7"])
@@ -137,7 +137,7 @@ def test_postgres_connstr_round_trips_through_the_parser(monkeypatch: pytest.Mon
     monkeypatch.setenv("POSTGRES_HOST", host)
     monkeypatch.setenv("POSTGRES_PORT", "5433")
     expected = config.parse_postgres_host_port(host, 5433)
-    assert config.parse_postgres_host_port(config._build_postgres_connstr(), 1) == expected
+    assert config.parse_postgres_host_port(config.get_postgres_hostport(), 1) == expected
 
 
 # --- resolve_postgres_pool_sizes ------------------------------------------------------------
@@ -235,7 +235,7 @@ def test_get_secret_without_a_file(monkeypatch: pytest.MonkeyPatch, settings: di
 )
 def test_build_amqp_url(monkeypatch: pytest.MonkeyPatch, settings: dict[str, str], expected: str) -> None:
     _set(monkeypatch, settings)
-    assert config._build_amqp_url() == expected
+    assert config.get_amqp_url() == expected
 
 
 def test_build_amqp_url_reads_credentials_from_secret_files(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -245,7 +245,7 @@ def test_build_amqp_url_reads_credentials_from_secret_files(monkeypatch: pytest.
     monkeypatch.setenv("RABBITMQ_PASSWORD_FILE", str(tmp_path / "password"))
     monkeypatch.setenv("RABBITMQ_PASSWORD", "env-pass")
 
-    assert config._build_amqp_url() == "amqp://file-user:file%3Apass@rabbitmq:5672/%2F"
+    assert config.get_amqp_url() == "amqp://file-user:file%3Apass@rabbitmq:5672/%2F"
 
 
 # --- _build_neo4j_uri -----------------------------------------------------------------------
@@ -265,7 +265,7 @@ def test_build_amqp_url_reads_credentials_from_secret_files(monkeypatch: pytest.
 )
 def test_build_neo4j_uri(monkeypatch: pytest.MonkeyPatch, settings: dict[str, str], expected: str) -> None:
     _set(monkeypatch, settings)
-    assert config._build_neo4j_uri() == expected
+    assert config.get_neo4j_uri() == expected
 
 
 # --- neo4j_security_kwargs ------------------------------------------------------------------
@@ -340,3 +340,25 @@ def test_neo4j_security_kwargs_are_accepted_by_the_driver(monkeypatch: pytest.Mo
     monkeypatch.setenv("NEO4J_TLS_ENABLED", "true")
     driver = neo4j.GraphDatabase.driver("bolt://localhost:7687", auth=("neo4j", "unused"), **config.neo4j_security_kwargs())
     driver.close()
+
+
+# --- the private names services still import ------------------------------------------------
+
+
+def test_the_private_connection_helpers_answer_like_the_public_ones(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("POSTGRES_HOST", "pg:6432")
+    monkeypatch.setenv("RABBITMQ_HOST", "mq")
+    monkeypatch.setenv("NEO4J_HOST", "graph")
+    monkeypatch.setenv("VALKEY_HOST", "cache")
+
+    assert config._build_postgres_connstr() == config.get_postgres_hostport() == "pg:6432"
+    assert config._build_amqp_url() == config.get_amqp_url()
+    assert config._build_neo4j_uri() == config.get_neo4j_uri()
+    assert config._build_valkey_url() == config.get_valkey_url()
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"), [("true", True), (" YES ", True), ("1", True), ("on", False), ("false", False), ("", False), (None, False)]
+)
+def test_is_truthy_keeps_the_permissive_parsing_services_import(value: str | None, expected: bool) -> None:
+    assert config._is_truthy(value) is expected

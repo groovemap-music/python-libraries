@@ -11,7 +11,7 @@ from an implementation module, when a name appears here.
 
 | Capability | Stable names |
 | --- | --- |
-| Configuration and logging | `neo4j_security_kwargs`, `parse_postgres_host_port`, `setup_logging`, `get_valkey_url`, `valkey_db`, `valkey_key`, `valkey_key_prefix`, `valkey_pattern` |
+| Configuration and logging | `neo4j_security_kwargs`, `parse_postgres_host_port`, `setup_logging`, `get_valkey_url`, `get_amqp_url`, `get_neo4j_uri`, `get_postgres_hostport`, `get_secret`, `resolve_postgres_pool_sizes`, `valkey_db`, `valkey_key`, `valkey_key_prefix`, `valkey_pattern` |
 | Data and diagnostics | `normalize_record`, `describe_exception`, `strip_person_name` |
 | Delivery lifecycle | `Settlement`, `FailureKind`, `DeliveryResult`, `Delivery`, `FailureClassifier`, `DeliveryObserver`, `WriteAdmission`, `run_delivery`, `DEFAULT_MAX_REQUEUES`, `MIN_PACED_WAIT_S`, `broker_handouts`, `requeue_or_dead_letter` |
 | Discogs batch lifecycle | `BatchItemResult`, `BatchPolicy`, `BatchSink`, `BatchObserver`, `AsyncBatchEngine` |
@@ -32,8 +32,21 @@ These imports are lazy. Importing `common` does not load optional database, brok
 OpenTelemetry clients until the corresponding capability is requested. Other names in `common.*`
 modules are implementation details or transitional service helpers and do not carry
 compatibility promises.
-In particular, a leading-underscore helper is private even if an existing GrooveMap service still
-imports it during migration.
+A leading-underscore helper is private, with one exception: `_build_valkey_url`, `_build_amqp_url`,
+`_build_neo4j_uri` and `_build_postgres_connstr` in `common.config` still import in services, so each
+stays as an alias of its public name (`get_valkey_url`, `get_amqp_url`, `get_neo4j_uri`,
+`get_postgres_hostport`). Use the public names in new code.
+
+Some names outside `common.__all__` are recorded in `docs/public-api.json` because GrooveMap services
+import them by their module path, and the API gate treats them like exported names: a removal, a changed
+signature or a changed constant needs the version bump. They are not part of the documented surface above
+and are not added to `__all__`. They are `common.agent_tools.discovery.validate_media_filter`,
+`common.batch.DEFAULT_MAX_WRITE_S` and `WRITE_CANCEL_GRACE_S`, `common.config._coerce_port`, `_is_truthy`
+and `valkey_tls_query`, `common.credit_roles.ALL_CATEGORIES`, `ROLE_CATEGORIES` and `categorize_role`,
+`common.delivery.requeues_spent`, `common.health_server.HealthHandler`,
+`common.postgres_resilient.is_permanent_operational_error`, `common.query_debug.log_explain_result` and
+`log_profile_result`, `common.telemetry.provider_generation` and `tracer_provider`, and every public name
+of `common.runtime_metrics`. The list is `SERVICE_IMPORTS` in `scripts/check-public-api.py`.
 
 ## Examples
 
@@ -403,7 +416,7 @@ base dependencies and would otherwise be missing a newly added one at runtime.
 The configuration helpers deliberately remain small:
 
 - `common.get_valkey_url()` (also reachable by its older private name
-  `_build_valkey_url()`, which services still import) reads `VALKEY_HOST`, `VALKEY_PORT`,
+  `_build_valkey_url()`, which services still import, as `_build_amqp_url()` and the other `_build_*` helpers do) reads `VALKEY_HOST`, `VALKEY_PORT`,
   `VALKEY_PASSWORD`, `VALKEY_PASSWORD_FILE` and `VALKEY_DB`. A nonempty
   `VALKEY_PASSWORD_FILE` path wins over `VALKEY_PASSWORD`, an unreadable file fails, and an
   empty password disables authentication. Defaults are `localhost:6379` and database 0.
