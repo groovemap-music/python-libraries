@@ -39,3 +39,9 @@ def test_release_policy_records_names_unregistered_and_publishing_needs_approval
     text = _flat(POLICY)
     assert "not registered on PyPI" in text
     assert "Claiming the names is a publish step" in text
+
+
+def test_readme_snippet_pins_a_release_tag_not_a_bare_commit() -> None:
+    """The version shows in the consumer's own pyproject.toml, since uv ignores ==<version> for a git source."""
+    assert 'tag = "v<version>"' in README
+    assert "rev = " not in README

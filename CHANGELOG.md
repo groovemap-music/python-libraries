@@ -5,6 +5,17 @@ All notable changes to the GrooveMap Python libraries will be documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project uses [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Release notes
+
+- Consumers should pin `tag = "v<version>"` in `[tool.uv.sources]`, not a bare commit. uv ignores `groovemap-runtime==<version>`
+  for a git source and installs whatever the pinned commit declares, with no warning, so the tag is what shows the version in
+  the consumer's own `pyproject.toml`. The README and release policy now say so. (`9771725`)
+- The JSON log serializer depends on meteorjson, a temporary fork whose maintenance ends on 2027-05-31. `docs/runtime.md` now
+  records the exit (orjson once it is fixed, or the standard library `json`), a test fails after 2027-04-30 while it is
+  still required, and the fixed 2026-12-10 cut-off is gone so relocks can pick up later security fixes. (`9771725`)
+
 ## v0.3.3 (2027-01-01)
 
 ### Release notes

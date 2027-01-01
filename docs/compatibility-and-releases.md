@@ -28,13 +28,12 @@ Implementation submodules, leading-underscore helpers, deployment policy, consum
 resolver implementations, and application behavior are outside this promise. Deprecations should
 be documented for at least one minor release before removal when practical.
 
-No version has been published or tagged yet, so consumers pin an immutable commit together with
-the exact version (`groovemap-runtime==<version>`), as shown in the
-[README](../README.md#use-the-libraries-in-a-service). The version is what tells a consumer that
-two commits differ incompatibly, so it moves with every breaking change (see
-[Breaking changes carry their version bump](#breaking-changes-carry-their-version-bump)).
-Once releases exist, pin a released version; a commit pin is then only for validating an
-unreleased migration. Local development
+Versions are tagged `v<version>` in this repository but not yet published to a package index, so
+consumers pin a release tag together with the exact version (`groovemap-runtime==<version>`), as
+shown in the [README](../README.md#use-the-libraries-in-a-service). The version is what tells a
+consumer that two tags differ incompatibly, so it moves with every breaking change (see
+[Breaking changes carry their version bump](#breaking-changes-carry-their-version-bump)). A commit
+pin is only for validating an unreleased migration. Local development
 linking belongs in an explicit uv source and must never place credentials in dependency URLs,
 manifests, lockfiles, Docker arguments, or image layers.
 
@@ -64,7 +63,7 @@ and repository visibility changes always require their own approval.
 
 ## Breaking changes carry their version bump
 
-Consumers pin an immutable commit together with an exact version, so the version is the only
+Consumers pin a release tag together with an exact version, so the version is the only
 signal a consumer gets that the commit it is moving to is incompatible. If a public name breaks
 and the version stays the same, two commits claim one version and disagree: a consumer pinned at
 an older 0.1.0 commit that moved to a later one got
@@ -145,8 +144,11 @@ With `groovemap-runtime` in `[tool.uv.sources]`, uv drops the `==<version>` spec
 `constraint-dependencies` entry for it) and installs whatever version the pinned commit declares.
 Checked with uv 0.12.1: a project asking for `==0.1.0` at a 0.2.0 commit resolves and installs
 0.2.0 without a warning. The version therefore reaches a consumer through its `uv.lock`, whose
-`version` line changes when the commit pin crosses a bump, and through the installed distribution
-metadata, so that diff is the signal to review.
+`version` line changes when the pin crosses a bump, and through the installed distribution
+metadata, so that diff is the signal to review. Pinning `tag = "v<version>"` also puts the version
+in the consumer's own `pyproject.toml`, where a change of tag shows in review. Publishing both
+distributions to an index, which is what makes uv enforce `==<version>`, is the release owner's
+decision.
 
 Commitizen's changelog starts at `changelog_start_rev`, the commit before the monorepo
 extraction. This repository inherited the monorepo's full history, so an unscoped changelog
