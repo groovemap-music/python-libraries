@@ -48,7 +48,7 @@ def get_secret(env_var: str, default: str | None = None) -> str | None:
     return getenv(env_var) if default is None else getenv(env_var, default)
 
 
-def _build_amqp_url() -> str:
+def get_amqp_url() -> str:
     """Build AMQP connection URL from component secrets and environment variables.
 
     Reads the password via the standard _FILE secret convention (Docker secrets),
@@ -61,7 +61,7 @@ def _build_amqp_url() -> str:
     return f"amqp://{_url_quote(user, safe='')}:{_url_quote(password, safe='')}@{host}:{port}/%2F"
 
 
-def _build_neo4j_uri() -> str:
+def get_neo4j_uri() -> str:
     """Build a Neo4j connection URI from environment variables.
 
     NEO4J_HOST accepts two forms:
@@ -178,7 +178,7 @@ def resolve_postgres_pool_sizes(default_min: int, default_max: int) -> tuple[int
     return min_size, max_size
 
 
-def _build_postgres_connstr() -> str:
+def get_postgres_hostport() -> str:
     """Build a canonical ``host:port`` connection string for PostgreSQL.
 
     Reads POSTGRES_HOST (which may embed a port, e.g. ``"pgbouncer:6432"``) and
@@ -279,6 +279,18 @@ def _strict_bool(name: str, default: bool) -> bool:
     raise ValueError(f"{name} must be one of true/1/yes/on or false/0/no/off, got {raw!r}")
 
 
+_TRUTHY_TOKENS = frozenset({"true", "1", "yes"})
+
+
+def _is_truthy(value: str | None) -> bool:
+    """Return True when ``value`` is an explicit truthy token (permissive enable-flag parsing).
+
+    Private, kept because services import it. Security flags use :func:`_strict_bool` instead, which
+    rejects a typo rather than reading it as false.
+    """
+    return (value or "").strip().lower() in _TRUTHY_TOKENS
+
+
 def _valkey_tls_file(name: str) -> str | None:
     """Return the path in ``name`` if set, requiring it to be an existing file."""
     raw = (getenv(name) or "").strip()
@@ -344,6 +356,21 @@ def get_valkey_url() -> str:
 def _build_valkey_url() -> str:
     """Backward-compatible private name for :func:`get_valkey_url`."""
     return get_valkey_url()
+
+
+def _build_amqp_url() -> str:
+    """Backward-compatible private name for :func:`get_amqp_url`."""
+    return get_amqp_url()
+
+
+def _build_neo4j_uri() -> str:
+    """Backward-compatible private name for :func:`get_neo4j_uri`."""
+    return get_neo4j_uri()
+
+
+def _build_postgres_connstr() -> str:
+    """Backward-compatible private name for :func:`get_postgres_hostport`."""
+    return get_postgres_hostport()
 
 
 def neo4j_security_kwargs() -> dict[str, Any]:
