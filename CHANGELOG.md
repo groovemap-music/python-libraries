@@ -5,6 +5,29 @@ All notable changes to the GrooveMap Python libraries will be documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project uses [Semantic Versioning](https://semver.org/).
 
+## v0.3.3 (2027-01-01)
+
+### Release notes
+
+- A service that kept retrying through a long outage could crash, and then lose messages. The retry delay doubles with every
+  transient failure in a row, and at the 1025th failure in a row the calculation overflowed and raised. `run_delivery` then
+  left the message unsettled, and `AsyncBatchEngine` dropped the batch it had taken and reported nothing pending, so the
+  messages sat unacknowledged until the channel closed. That takes about 17 hours of continuous failure with one delivery in
+  flight at the 60 s delay cap, and about 10 minutes with 100 deliveries in flight. Now the delay stays at the cap however
+  long the outage lasts. If a `wait_before_requeue` callback or a classifier raises, `run_delivery` logs it and requeues the
+  message without pacing, and `AsyncBatchEngine` keeps the batch and holds that key off for `backoff_max_s` before trying
+  again. Cancellation still propagates. Update the pin to `0.3.3` and redeploy. There is no configuration or API change.
+  (`a8d825d`)
+
+- The locked development and CI dependencies moved (`aio-pika` 10.2.3 to 10.2.6, `fastapi` 0.165.2 to 0.168.1,
+  `pip-licenses`, `pytest-xdist`, `ruff`), the two automation workflow callers are pinned to automation `v0.1.0`, and
+  `pyyaml` joined the dev group. None of this changes the installed requirements of `groovemap-runtime` or
+  `groovemap-agent-tools`. (`e6fd755`, `65e2a7c`, `1102aae`)
+
+### Fix
+
+- **backoff**: survive a long outage without losing a delivery
+
 ## v0.3.2 (2026-12-16)
 
 ### Fix
