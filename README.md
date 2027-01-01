@@ -45,12 +45,10 @@ groovemap-runtime = { git = "https://github.com/groovemap-music/python-libraries
 groovemap-agent-tools = { git = "https://github.com/groovemap-music/python-libraries.git", subdirectory = "agent-tools", tag = "v<version>" }
 ```
 
-Replace `<version>` with a version listed in the [changelog](CHANGELOG.md); each one has a `v<version>`
-tag. uv does not enforce `==<version>` against a git source: it installs whatever version the tagged
-commit declares (a consumer that asked for `==0.1.0` from a commit at 0.3.2 got 0.3.2 with no
-warning). Putting the same version in both the requirement and the tag keeps it visible in your own
-`pyproject.toml`, so a change of tag is a change of version in the diff you review. Read the
-`uv.lock` version change too: a new minor version on 0.x means the public API broke (see the
+Replace `<version>` with a version in the [changelog](CHANGELOG.md); each has a `v<version>` tag. uv does not
+enforce `==<version>` against a git source: it installs whatever version the tagged commit declares, with no
+warning (a request for `==0.1.0` from a 0.3.2 commit got 0.3.2). The tag keeps the version in your own
+`pyproject.toml`; also read the `uv.lock` version change: a new minor version on 0.x means the public API broke (see the
 [release policy](docs/compatibility-and-releases.md#breaking-changes-carry-their-version-bump)).
 Run `uv lock` to record the resolved commit, then import from `common`:
 
