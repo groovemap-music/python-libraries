@@ -434,3 +434,99 @@ async def test_an_explicit_budget_applies_whatever_the_wait_does() -> None:
 
     assert result.outcome == "redelivery_exhausted"
     wait.assert_not_awaited()
+
+
+OUTAGE_FAILURES = 1100  # past the 1025th, where 2.0 ** n stops fitting a float
+
+
+@pytest.mark.asyncio
+async def test_a_long_outage_settles_every_delivery_exactly_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    from common.outage_backoff import OutageBackoff
+
+    monkeypatch.setattr("common.outage_backoff.asyncio.sleep", AsyncMock())
+    backoff = OutageBackoff("test", initial_delay=1.0, max_delay=60.0)
+    for _ in range(OUTAGE_FAILURES):
+        delivery = AsyncMock()
+        result = await run_delivery(
+            delivery,
+            AsyncMock(side_effect=ConnectionError("down")),
+            classifier=lambda _: FailureKind.TRANSIENT,
+            observer=Observer(),
+            destination="queue",
+            entity="release",
+            wait_before_requeue=backoff.wait,
+        )
+        assert result.settlement is Settlement.REQUEUE
+        delivery.nack.assert_awaited_once_with(requeue=True)
+        delivery.ack.assert_not_awaited()
+    assert backoff.consecutive_failures == OUTAGE_FAILURES
+
+
+@pytest.mark.asyncio
+async def test_a_wait_that_raises_still_requeues_unpaced() -> None:
+    delivery, observer = AsyncMock(), Observer()
+    result = await run_delivery(
+        delivery,
+        AsyncMock(side_effect=ConnectionError("down")),
+        classifier=lambda _: FailureKind.TRANSIENT,
+        observer=observer,
+        destination="queue",
+        entity="release",
+        wait_before_requeue=AsyncMock(side_effect=RuntimeError("wait broke")),
+        headers=None,
+    )
+    assert result == DeliveryResult(Settlement.REQUEUE, "transient", "ConnectionError")
+    delivery.nack.assert_awaited_once_with(requeue=True)
+    observer.settled.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_an_unpaced_requeue_after_a_failed_wait_has_no_default_budget() -> None:
+    delivery = AsyncMock()
+    delivery.headers = {"x-acquired-count": DEFAULT_MAX_REQUEUES + 5}
+    result = await run_delivery(
+        delivery,
+        AsyncMock(side_effect=ConnectionError("down")),
+        classifier=lambda _: FailureKind.TRANSIENT,
+        observer=Observer(),
+        destination="queue",
+        entity="release",
+        wait_before_requeue=AsyncMock(side_effect=RuntimeError("wait broke")),
+    )
+    assert result.settlement is Settlement.REQUEUE
+    delivery.nack.assert_awaited_once_with(requeue=True)
+
+
+@pytest.mark.asyncio
+async def test_cancellation_during_the_wait_still_propagates() -> None:
+    delivery = AsyncMock()
+    with pytest.raises(asyncio.CancelledError):
+        await run_delivery(
+            delivery,
+            AsyncMock(side_effect=ConnectionError("down")),
+            classifier=lambda _: FailureKind.TRANSIENT,
+            observer=Observer(),
+            destination="queue",
+            entity="release",
+            wait_before_requeue=AsyncMock(side_effect=asyncio.CancelledError),
+        )
+    delivery.nack.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_a_classifier_that_raises_still_requeues() -> None:
+    def broken(_error: BaseException) -> FailureKind:
+        raise RuntimeError("classifier broke")
+
+    delivery, observer = AsyncMock(), Observer()
+    result = await run_delivery(
+        delivery,
+        AsyncMock(side_effect=ConnectionError("down")),
+        classifier=broken,
+        observer=observer,
+        destination="queue",
+        entity="release",
+    )
+    assert result == DeliveryResult(Settlement.REQUEUE, "transient", "ConnectionError")
+    delivery.nack.assert_awaited_once_with(requeue=True)
+    observer.settled.assert_called_once()

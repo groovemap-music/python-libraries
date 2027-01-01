@@ -840,6 +840,19 @@ class TestCircuitBreakerEdgeCases:
 class TestExponentialBackoffEdgeCases:
     """Additional edge case tests for ExponentialBackoff."""
 
+    def test_a_very_high_retry_count_returns_the_cap(self) -> None:
+        backoff = ExponentialBackoff(initial_delay=1.0, max_delay=60.0, jitter=False)
+
+        assert backoff.get_delay(5000) == 60.0
+
+    def test_a_very_high_retry_count_with_jitter_stays_within_the_jittered_cap(self) -> None:
+        backoff = ExponentialBackoff(initial_delay=1.0, max_delay=60.0, jitter=True)
+
+        assert all(60.0 <= backoff.get_delay(5000) <= 75.0 for _ in range(20))
+
+    def test_a_zero_initial_delay_stays_zero(self) -> None:
+        assert ExponentialBackoff(initial_delay=0.0, max_delay=60.0, jitter=True).get_delay(5000) == 0.0
+
     def test_very_large_retry_count(self) -> None:
         """Test with very large retry count."""
         backoff = ExponentialBackoff(initial_delay=1.0, max_delay=100.0, exponential_base=2.0, jitter=False)
@@ -1485,6 +1498,23 @@ class TestOutageBackoff:
 
         assert [backoff.next_delay() for _ in range(6)] == [1.0, 2.0, 4.0, 8.0, 8.0, 8.0]
         assert backoff.consecutive_failures == 6
+
+    def test_a_long_outage_stays_at_the_cap(self) -> None:
+        from common.outage_backoff import OutageBackoff
+
+        backoff = OutageBackoff("test", initial_delay=1.0, max_delay=60.0, multiplier=2.0)
+
+        assert {backoff.next_delay() for _ in range(5000)} <= {float(2**n) for n in range(6)} | {60.0}
+        assert backoff.next_delay() == 60.0
+        assert backoff.consecutive_failures == 5001
+
+    @pytest.mark.parametrize(("initial", "multiplier", "expected"), [(0.0, 2.0, 0.0), (1.0, 1.0, 1.0), (1.0, 2, 60.0), (0, 2, 0.0)])
+    def test_edge_values_survive_a_long_outage(self, initial: float, multiplier: float, expected: float) -> None:
+        from common.outage_backoff import OutageBackoff
+
+        backoff = OutageBackoff("test", initial_delay=initial, max_delay=60.0, multiplier=multiplier)
+
+        assert [backoff.next_delay() for _ in range(5000)][-1] == expected
 
     def test_success_resets_the_run(self) -> None:
         from common.outage_backoff import OutageBackoff

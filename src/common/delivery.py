@@ -247,6 +247,10 @@ async def run_delivery(
     Otherwise the budget is ``DEFAULT_MAX_REQUEUES``, and only when this call's wait really took at
     least ``MIN_PACED_WAIT_S``: a count of instant nacks would dead-letter good records seconds into
     an outage, so an unpaced requeue has no default budget. Pace it, or pass ``max_requeues``.
+
+    The delivery is always settled. If ``wait_before_requeue`` raises an ordinary exception, the
+    error is logged and the delivery is requeued unpaced. If ``classifier`` raises, the error is
+    logged and the delivery is requeued as transient. Cancellation is never swallowed.
     """
     started = perf_counter()
     with _IsolatedObservation(observer, destination, headers) as span:
@@ -255,7 +259,11 @@ async def run_delivery(
         except asyncio.CancelledError:
             raise
         except Exception as error:
-            kind = classifier(error)
+            try:
+                kind = classifier(error)
+            except Exception:
+                logger.exception("⚠️ Failure classifier raised, requeueing", destination=destination, error_type=type(error).__name__)
+                kind = FailureKind.TRANSIENT
             if kind is FailureKind.TRANSIENT:
                 result = DeliveryResult(Settlement.REQUEUE, kind.value, type(error).__name__)
             else:
@@ -265,8 +273,14 @@ async def run_delivery(
             paced = False
             if wait_before_requeue is not None and not requeues_spent(delivery, max_requeues):
                 wait_started = perf_counter()
-                await wait_before_requeue()
-                paced = perf_counter() - wait_started >= MIN_PACED_WAIT_S
+                try:
+                    await wait_before_requeue()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    logger.exception("⚠️ Wait before requeue raised, requeueing unpaced", destination=destination)
+                else:
+                    paced = perf_counter() - wait_started >= MIN_PACED_WAIT_S
             budget = DEFAULT_MAX_REQUEUES if max_requeues is None and paced else max_requeues
             if requeues_spent(delivery, budget):
                 logger.error(

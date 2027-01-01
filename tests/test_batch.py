@@ -1185,3 +1185,84 @@ async def test_no_warning_without_a_budget_or_with_headers(max_requeues: int | N
 def test_a_budget_below_one_is_refused() -> None:
     with pytest.raises(ValueError, match="max_requeues"):
         _headerless_engine(0)
+
+
+def test_a_long_outage_keeps_the_retry_delay_at_the_cap() -> None:
+    batch = engine(AsyncMock(), backoff_max_s=60.0)
+
+    assert batch._delay(5000) == 60.0  # 2.0 ** 4999 overflows a float
+
+
+def _fast_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every hold-off expire by the next drain, so a loop of flushes needs no real waiting."""
+    ticks = iter(range(0, 10**9, 1000))
+    monkeypatch.setattr(batch_module, "monotonic", lambda: float(next(ticks)))
+
+
+@pytest.mark.asyncio
+async def test_a_long_outage_keeps_the_message_pending_until_the_sink_recovers(monkeypatch: pytest.MonkeyPatch) -> None:
+    _fast_clock(monkeypatch)
+    sink = AsyncMock()
+    sink.write.side_effect = ConnectionError("down")
+    batch = engine(sink, backoff_max_s=60.0)
+    delivery = AsyncMock()
+    await batch.submit("release", 1, delivery)
+
+    for _ in range(1100):
+        assert await batch.flush("release") is False
+    assert sink.write.await_count == 1100
+    assert batch.snapshot()["pending"]["release"] == 1  # type: ignore[index]
+    delivery.ack.assert_not_awaited()
+
+    sink.write.side_effect = None
+    sink.write.return_value = [BatchItemResult(Settlement.ACK, "stored")]
+    assert await batch.flush("release") is True
+    delivery.ack.assert_awaited_once()
+    delivery.nack.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_a_classifier_that_raises_leaves_the_batch_pending_and_holds_off() -> None:
+    sink = AsyncMock()
+    sink.write.side_effect = ConnectionError("down")
+    batch = engine(sink, backoff_max_s=0.05)
+    batch._classifier = Mock(side_effect=RuntimeError("classifier broke"))  # type: ignore[method-assign]
+    delivery = AsyncMock()
+    await batch.submit("release", 1, delivery)
+
+    with pytest.raises(RuntimeError, match="classifier broke"):
+        await batch.flush("release")
+    assert batch.snapshot()["pending"]["release"] == 1  # type: ignore[index]
+    delivery.ack.assert_not_awaited()
+    delivery.nack.assert_not_awaited()
+
+    # The hold-off stops a classifier that always raises from becoming a hot loop.
+    assert await batch.flush("release") is False
+    assert sink.write.await_count == 1
+
+    await asyncio.sleep(0.06)
+    batch._classifier = lambda _error: FailureKind.TRANSIENT  # type: ignore[method-assign]
+    sink.write.side_effect = None
+    sink.write.return_value = [BatchItemResult(Settlement.ACK, "stored")]
+    assert await batch.flush("release") is True
+    delivery.ack.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_a_delay_that_raises_leaves_the_batch_pending(monkeypatch: pytest.MonkeyPatch) -> None:
+    sink = AsyncMock()
+    sink.write.side_effect = ConnectionError("down")
+    batch = engine(sink)
+    monkeypatch.setattr(batch, "_delay", Mock(side_effect=RuntimeError("delay broke")))
+    await batch.submit("release", 1, AsyncMock())
+
+    with pytest.raises(RuntimeError, match="delay broke"):
+        await batch.flush("release")
+    assert batch.snapshot()["pending"]["release"] == 1  # type: ignore[index]
+
+
+def test_a_zero_initial_delay_stays_zero_in_a_long_outage() -> None:
+    batch = engine(AsyncMock())
+    batch._policy = SimpleNamespace(backoff_initial_s=0.0, backoff_max_s=60.0, backoff_multiplier=2.0)  # type: ignore[assignment]
+
+    assert batch._delay(5000) == 0.0

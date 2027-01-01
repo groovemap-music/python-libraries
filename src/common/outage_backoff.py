@@ -55,10 +55,12 @@ class OutageBackoff:
     def next_delay(self) -> float:
         """Count one transient failure and return the delay to apply."""
         self._consecutive_failures += 1
-        return min(
-            self.initial_delay * (self.multiplier ** (self._consecutive_failures - 1)),
-            self.max_delay,
-        )
+        try:
+            delay = self.initial_delay * (self.multiplier ** (self._consecutive_failures - 1))
+        except OverflowError:
+            # A long outage: the power no longer fits a float, and the cap is what applies anyway.
+            return self.max_delay if self.initial_delay else 0.0
+        return min(delay, self.max_delay)
 
     async def wait(self) -> float:
         """Count a transient failure and sleep for the resulting delay.
