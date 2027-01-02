@@ -15,6 +15,7 @@ from typing import Any
 
 from common import runtime_metrics, tracing
 from common.log_rotation import build_rotating_file_handler
+from common.redaction import redact_secrets
 
 
 _logger = logging.getLogger(__name__)
@@ -302,7 +303,7 @@ def log_explain_result(
     string_repr = plan.get("args", {}).get("string-representation", "") if isinstance(plan, dict) else plan.args.get("string-representation", "")
 
     error_type = type(original_error).__name__
-    error_msg = str(original_error)
+    error_msg = redact_secrets(str(original_error))
 
     safe_params = _redact_if_sensitive(cypher, params)
     prof_logger = get_profiling_logger()
@@ -358,7 +359,7 @@ def log_sql_explain_result(
         original_error: The exception that triggered the EXPLAIN fallback.
     """
     error_type = type(original_error).__name__
-    error_msg = str(original_error)
+    error_msg = redact_secrets(str(original_error))
 
     safe_params = _redact_if_sensitive(sql, params)
     prof_logger = get_profiling_logger()

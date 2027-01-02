@@ -4,7 +4,6 @@ import asyncio
 import contextlib
 import inspect
 import logging
-import re
 import warnings
 from collections.abc import Callable, Mapping  # noqa: TC003 - runtime annotation introspection needs these names.
 from copy import copy
@@ -21,6 +20,7 @@ from pika.exceptions import AMQPConnectionError as PikaConnectionError
 
 from common import runtime_metrics, tracing
 from common.delivery import DeliveryObserver, DeliveryResult, FailureKind, Settlement, broker_handouts, run_delivery
+from common.redaction import redact_secrets
 
 from .db_resilience import (
     CircuitBreaker,
@@ -67,7 +67,7 @@ class ResilientRabbitMQConnection(ResilientConnection[BlockingConnection]):
 
     def _create_connection(self) -> BlockingConnection:
         """Create a new RabbitMQ blocking connection."""
-        safe_url = re.sub(r"://([^:]+):([^@]+)@", r"://\1:***@", self.connection_url)
+        safe_url = redact_secrets(self.connection_url)
         logger.info(f"🐰 Creating new RabbitMQ connection to {safe_url}")
 
         params = URLParameters(self.connection_url)
@@ -135,7 +135,7 @@ class ResilientRabbitMQConnection(ResilientConnection[BlockingConnection]):
                     self._channel.close()
                     logger.info("✅ RabbitMQ channel closed")
                 except Exception as e:
-                    logger.warning(f"⚠️ Error closing RabbitMQ channel: {e}")
+                    logger.warning(f"⚠️ Error closing RabbitMQ channel: {redact_secrets(str(e))}")
                 finally:
                     self._channel = None
 
@@ -144,7 +144,7 @@ class ResilientRabbitMQConnection(ResilientConnection[BlockingConnection]):
                     self._connection.close()
                     logger.info("✅ RabbitMQ connection closed")
                 except Exception as e:
-                    logger.warning(f"⚠️ Error closing RabbitMQ connection: {e}")
+                    logger.warning(f"⚠️ Error closing RabbitMQ connection: {redact_secrets(str(e))}")
             # Clear the handle and any healthy verdict even when the connection was already closed.
             self._connection = None
             self._reset_health_state()
@@ -294,7 +294,9 @@ class AsyncResilientRabbitMQ:
 
             if retry_count < self.max_retries:
                 delay = self.backoff.get_delay(retry_count - 1)
-                logger.warning(f"⚠️ RabbitMQ connection attempt {retry_count} failed: {last_error}. Retrying in {delay:.1f} seconds...")
+                logger.warning(
+                    f"⚠️ RabbitMQ connection attempt {retry_count} failed: {redact_secrets(str(last_error))}. Retrying in {delay:.1f} seconds..."
+                )
                 await asyncio.sleep(delay)
 
         raise Exception(f"Failed to establish RabbitMQ connection after {self.max_retries} attempts") from last_error
@@ -326,7 +328,7 @@ class AsyncResilientRabbitMQ:
                 else:
                     callback()
             except Exception as e:
-                logger.error(f"❌ Error in reconnect callback ({event}): {e}")
+                logger.error(f"❌ Error in reconnect callback ({event}): {redact_secrets(str(e))}")
 
     async def _on_reconnect(self, *_args: Any, **_kwargs: Any) -> None:
         """Handle an aio-pika auto-reconnect: reset the channel, then notify callbacks.
@@ -399,7 +401,7 @@ class AsyncResilientRabbitMQ:
                     await self._channel.close()
                     logger.info("✅ RabbitMQ channel closed")
                 except Exception as e:
-                    logger.warning(f"⚠️ Error closing RabbitMQ channel: {e}")
+                    logger.warning(f"⚠️ Error closing RabbitMQ channel: {redact_secrets(str(e))}")
                 finally:
                     self._channel = None
 
@@ -408,7 +410,7 @@ class AsyncResilientRabbitMQ:
                     await self._connection.close()
                     logger.info("✅ RabbitMQ connection closed")
                 except Exception as e:
-                    logger.warning(f"⚠️ Error closing RabbitMQ connection: {e}")
+                    logger.warning(f"⚠️ Error closing RabbitMQ connection: {redact_secrets(str(e))}")
                 finally:
                     self._connection = None
 

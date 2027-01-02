@@ -16,6 +16,7 @@ from threading import Lock
 from typing import Any, TypeVar, cast
 
 from common import runtime_metrics
+from common.redaction import redact_secrets
 
 
 logger = logging.getLogger(__name__)
@@ -286,7 +287,7 @@ class ResilientConnection[T]:
             if hasattr(connection, "close"):
                 connection.close()
         except Exception as e:
-            logger.warning(f"⚠️ {self.name}: Error closing connection: {e}")
+            logger.warning(f"⚠️ {self.name}: Error closing connection: {redact_secrets(str(e))}")
 
     def _create_tested_connection(self) -> T:
         """Create a healthy connection, closing a rejected candidate."""
@@ -337,7 +338,9 @@ class ResilientConnection[T]:
 
                     if retry_count < self.max_retries:
                         delay = self.backoff.get_delay(retry_count - 1)
-                        logger.warning(f"⚠️ {self.name}: Connection attempt {retry_count} failed: {e}. Retrying in {delay:.1f} seconds...")
+                        logger.warning(
+                            f"⚠️ {self.name}: Connection attempt {retry_count} failed: {redact_secrets(str(e))}. Retrying in {delay:.1f} seconds..."
+                        )
                         time.sleep(delay)
                     else:
                         logger.error(f"❌ {self.name}: All connection attempts failed")
@@ -349,7 +352,7 @@ class ResilientConnection[T]:
         try:
             return self.connection_test(connection)
         except Exception as e:
-            logger.warning(f"⚠️ {self.name}: Connection test failed: {e}")
+            logger.warning(f"⚠️ {self.name}: Connection test failed: {redact_secrets(str(e))}")
             return False
 
     def _reset_health_state(self) -> None:
@@ -429,7 +432,7 @@ class AsyncResilientConnection[T]:
                 else:
                     connection.close()
         except Exception as e:
-            logger.warning(f"⚠️ {self.name}: Error closing connection: {e}")
+            logger.warning(f"⚠️ {self.name}: Error closing connection: {redact_secrets(str(e))}")
 
     def _get_lock(self) -> asyncio.Lock:
         """Return the handle lock, creating it lazily on the running event loop."""
@@ -442,7 +445,7 @@ class AsyncResilientConnection[T]:
         try:
             return bool(await self._test_connection(connection))
         except Exception as e:
-            logger.warning(f"⚠️ {self.name}: Connection test failed: {e}")
+            logger.warning(f"⚠️ {self.name}: Connection test failed: {redact_secrets(str(e))}")
             return False
 
     def _recently_healthy(self, connection: T) -> bool:
@@ -685,7 +688,9 @@ class AsyncResilientConnection[T]:
 
                 if retry_count < self.max_retries:
                     delay = self.backoff.get_delay(retry_count - 1)
-                    logger.warning(f"⚠️ {self.name}: Connection attempt {retry_count} failed: {e}. Retrying in {delay:.1f} seconds...")
+                    logger.warning(
+                        f"⚠️ {self.name}: Connection attempt {retry_count} failed: {redact_secrets(str(e))}. Retrying in {delay:.1f} seconds..."
+                    )
                     await asyncio.sleep(delay)
                 else:
                     logger.error(f"❌ {self.name}: All connection attempts failed")
@@ -703,7 +708,7 @@ class AsyncResilientConnection[T]:
             else:
                 return bool(self.connection_test(connection))
         except Exception as e:
-            logger.warning(f"⚠️ {self.name}: Connection test failed: {e}")
+            logger.warning(f"⚠️ {self.name}: Connection test failed: {redact_secrets(str(e))}")
             return False
 
     async def close(self) -> None:

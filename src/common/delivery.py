@@ -19,6 +19,8 @@ from typing import Any, Literal, Protocol
 
 import structlog
 
+from common.redaction import redacted_traceback
+
 
 logger = structlog.get_logger(__name__)
 
@@ -258,8 +260,13 @@ async def run_delivery(
         except Exception as error:
             try:
                 kind = classifier(error)
-            except Exception:
-                logger.exception("⚠️ Failure classifier raised, requeueing", destination=destination, error_type=type(error).__name__)
+            except Exception as classifier_error:
+                logger.error(
+                    "⚠️ Failure classifier raised, requeueing",
+                    destination=destination,
+                    error_type=type(error).__name__,
+                    exception=redacted_traceback(classifier_error),
+                )
                 kind = FailureKind.TRANSIENT
             if kind is FailureKind.TRANSIENT:
                 result = DeliveryResult(Settlement.REQUEUE, kind.value, type(error).__name__)
@@ -274,8 +281,10 @@ async def run_delivery(
                     await wait_before_requeue()
                 except asyncio.CancelledError:
                     raise
-                except Exception:
-                    logger.exception("⚠️ Wait before requeue raised, requeueing unpaced", destination=destination)
+                except Exception as wait_error:
+                    logger.error(
+                        "⚠️ Wait before requeue raised, requeueing unpaced", destination=destination, exception=redacted_traceback(wait_error)
+                    )
                 else:
                     paced = perf_counter() - wait_started >= MIN_PACED_WAIT_S
             budget = DEFAULT_MAX_REQUEUES if max_requeues is None and paced else max_requeues

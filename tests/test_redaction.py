@@ -23,6 +23,27 @@ SECRET = "zzsecret"
         f"password='a\\'b {SECRET}' host=h",
         f'password="{SECRET} x" host=h',
         f"postgresql://h/db?user=u&password={SECRET}",
+        f"PGPASSWORD={SECRET}",
+        f"host=h sslpassword={SECRET}",
+        f'{{\\"password\\": \\"{SECRET}\\"}}',
+        f"Authorization: Bearer {SECRET}",
+        f"proxy-authorization: Basic {SECRET}",
+        f"sent Bearer {SECRET}abc to the gateway",
+        f"amqp://u:a {SECRET}@h/x",
+        f"amqp://u:a/b {SECRET}@h",
+        f"amqp://u:{SECRET} @h",
+        f"InvalidPassword: password='a {SECRET}'",
+        f"InvalidToken: password: {SECRET}",
+        f"Authorization: Negotiate {SECRET}",
+        f"Authorization: AWS4-HMAC-SHA256 Credential={SECRET}, SignedHeaders=host",
+        f'Authorization: Digest username="u", response="{SECRET}", nonce="n"',
+        f'authorization="Bearer {SECRET}"',
+        f"amqp://u:{'x' * 300} {SECRET}@h",
+        f"password={SECRET}: refused",
+        f"api_key=sk_token_{SECRET}==",
+        f"token={SECRET}_abc=",
+        f"auth=('u', '{SECRET}')",
+        f'auth: ("u", "{SECRET}")',
         f"{{'password': '{SECRET}'}}",
         f'{{"password":"{SECRET}"}}',
         f"PASSWORD = {SECRET}",
@@ -49,7 +70,27 @@ def test_text_without_secrets_is_unchanged() -> None:
     assert redact_secrets(text) == text
 
 
-@pytest.mark.parametrize("unit", ["a", "password='", "amqp://" + "x" * 5, "password=", "a@", "://", "token:\\"])
+@pytest.mark.parametrize(
+    "unit",
+    [
+        "a",
+        "password='",
+        'password=\\"',
+        'password=\\"x\\\\\\',
+        "auth=('a',",
+        "authorization:",
+        "bearer ",
+        "a://u:a ",
+        "a://u:b b ",
+        "apassword ",
+        "a" * 50 + "password",
+        "amqp://" + "x" * 5,
+        "password=",
+        "a@",
+        "://",
+        "token:\\",
+    ],
+)
 def test_redaction_is_linear_on_hostile_input(unit: str) -> None:
     text = unit * (100_000 // len(unit))
     start = time.perf_counter()
