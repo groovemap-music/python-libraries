@@ -5,16 +5,27 @@ All notable changes to the GrooveMap Python libraries will be documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project uses [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## v0.4.0 (2027-01-02)
 
 ### Before you upgrade
 
-- **`get_amqp_url()` has no default password.** It raises `ValueError("RABBITMQ_PASSWORD is not set: set RABBITMQ_PASSWORD or RABBITMQ_PASSWORD_FILE")` when both are unset or empty (an empty `_FILE` variable is ignored, and a file with only whitespace counts as empty). The username still defaults to `groovemap`. A service that relied on `amqp://groovemap:groovemap@...` must set the password. The private `_build_amqp_url` alias behaves the same. No sibling service on `origin/main` calls `get_amqp_url` today.
+- **`get_amqp_url()` has no default password.** It raises `ValueError("RABBITMQ_PASSWORD is not set: set RABBITMQ_PASSWORD or RABBITMQ_PASSWORD_FILE")` when both are unset or empty (an empty `_FILE` variable is ignored, and a file with only whitespace counts as empty). The username still defaults to `groovemap`. A service that relied on `amqp://groovemap:groovemap@...` must set the password. The private `_build_amqp_url` alias behaves the same. No sibling service calls `get_amqp_url` itself, but `discogs-sql-loader`, `discogs-graph-enricher` and `musicbrainz-graph-enricher` call the private alias and relied on the silent default; see the per-service list below.
 - **`/health` no longer carries exception text.** When `health_func` raises, the body is `{"status": "unhealthy", "error": "health_check_failed", "timestamp": ...}` (still 503) and the detail goes to the log with credentials removed (URL user-info up to the last `@`, `password=`, `token=` and similar values, in every cause and group member; `common.redaction.redact_secrets` is available for other log lines). An unparseable request target answers 400. Anything that read the old `error` string must read the log. `error` values a service returns from its own `health_func` are served as before, so keep credentials out of them.
 - **Connection errors are logged with credentials removed, everywhere this library writes them.** The connection, retry, circuit-breaker, health-check and close messages of `postgres_resilient`, `db_resilience`, `neo4j_resilient` and `rabbitmq_resilient`, the Neo4j and RabbitMQ connection URLs, query-debug error text, and the exception traces of `batch` and `delivery` now go through `common.redaction`. Log text without a credential is word for word the same (host, port, database, SQLSTATE, `password authentication failed for user`), except that `batch` and `delivery` now append the cleaned traceback to the message instead of attaching `exc_info`. The exception that reaches the caller is unchanged in type and text: only what the library writes is cleaned, so a service that logs caller-side exceptions should use `redact_secrets` or `redacted_exception_chain`. Spans and metrics already carried only the exception type.
 - `redact_secrets` now also removes `PGPASSWORD=x` and libpq `sslpassword=x` (a key with letters before it), JSON inside JSON (`{\"password\": \"x\"}`), `Authorization: Bearer x`, a bare `Bearer`/`Basic` credential, a space inside a URL password (`amqp://u:a x@h`) and a positional `auth=('u', 'x')`. New `redacted_traceback(exc)` formats a full traceback with credentials removed. The forms it cannot recognise safely are listed in the module docstring.
 - `/health?x=1`, `/health/` and `HEAD /health` now answer like `GET /health`; `HealthServer` takes a `host` argument (default `0.0.0.0`, unchanged; use `127.0.0.1` for local runs); `stop()` returns at once before `start_background()` and when called twice; `start_background()` twice keeps one thread and after `stop()` raises `OSError`.
 - **The `postgres` extra needs `psycopg[binary]>=3.3.6` (was `>=3.3.5`).** Release 3.3.5 ships wheels for Python 3.14 only, so it cannot be installed on Python 3.15; 3.3.6 is the first release with Python 3.15 support. Every service that takes this library and uses the `postgres` extra must re-lock past 3.3.5 when it raises its pin. On `origin/main` today, `analytics-engine`, `catalog-api`, `database-schema`, `discogs-sql-loader`, `musicbrainz-sql-loader` and `operations-console` lock `psycopg` 3.3.5 and must re-lock (this repository now locks 3.3.11); services without the extra are unaffected. `psycopg` and `psycopg-binary` must stay on the same version.
+- **A service that logs exceptions itself must pass them through `redact_secrets`** (or `redacted_exception_chain` / `redacted_traceback`): the library cleans only the lines it writes. The RabbitMQ connection line no longer shows the user name.
+- **What each service must change when it moves its pin** (read on each repository's `origin/main`). Raise the pin to `tag = "v0.4.0"` with `groovemap-runtime==0.4.0` (and `groovemap-agent-tools==0.4.0` where used) together, and re-lock. `groovemap-music/deployment` already sets `RABBITMQ_PASSWORD` or its `_FILE` form for the three services that relied on the default, so a standard deployment needs no change there.
+  - `analytics-engine` (pins `a813144`, 0.1.0; extras postgres, otel; `HealthServer`; locks psycopg 3.3.5): re-lock psycopg to 3.3.6 or later, and read the 0.1.0 upgrade note below.
+  - `catalog-api` (`a813144`, 0.1.0; postgres, neo4j, rabbitmq; `HealthServer` and a `HealthHandler` subclass; psycopg 3.3.5): re-lock psycopg. It does not use the library's broker URL (`api/config.py` reads `RABBITMQ_PASSWORD` itself with its own default), so the password change does not touch it. Read the 0.1.0 upgrade note below.
+  - `database-schema` (`a813144`, 0.1.0; postgres, neo4j; no health server; psycopg 3.3.5): re-lock psycopg; read the 0.1.0 upgrade note below.
+  - `operations-console` (`a813144`, 0.1.0; postgres, neo4j; psycopg 3.3.5): re-lock psycopg; read the 0.1.0 upgrade note below.
+  - `graph-explorer` (`a813144`, 0.1.0; otel; `HealthServer`) and `mcp-server` (`a813144`, 0.1.0; otel, agent-tools): no psycopg or broker password. `graph-explorer` uses `HealthServer`, so the fixed `/health` error code applies in principle, but its health function does not raise. Read the 0.1.0 upgrade note below.
+  - `discogs-sql-loader` (`a7d41d0`, 0.3.3; postgres, rabbitmq; `HealthServer`, `_build_amqp_url`; psycopg 3.3.5): re-lock psycopg, and set `RABBITMQ_PASSWORD` (it relied on the default).
+  - `discogs-graph-enricher` and `musicbrainz-graph-enricher` (`a7d41d0`, 0.3.3; neo4j, rabbitmq; `HealthServer`, `_build_amqp_url`; no postgres extra): set `RABBITMQ_PASSWORD` (they relied on the default).
+  - `musicbrainz-sql-loader` (`a7d41d0`, 0.3.3; postgres, rabbitmq; `HealthServer`, `_build_amqp_url`; psycopg 3.3.5): re-lock psycopg. It already refuses to start without `RABBITMQ_PASSWORD`, so nothing changes for the broker.
+- **The six services on `a813144` (0.1.0) also cross v0.2.0 to v0.3.3.** Read "Before you upgrade" and the release notes of those versions below. The breaking items, one line each: `search` takes `valkey=` instead of the old keyword, with no alias (v0.2.0); `_build_redis_url()` and the `REDIS_*` fallbacks are gone, so rename them to `VALKEY_*` (v0.2.0); orjson is no longer a dependency, so declare it yourself if you import it (v0.2.0); `NEO4J_TLS_ENABLED` and `NEO4J_TLS_VERIFY` reject any value other than true/false tokens, and `on` now turns TLS on (v0.3.0); a `POSTGRES_HOST` or `POSTGRES_PORT` with an invalid port now stops the service at start-up (v0.3.0).
 
 ### Release notes
 
@@ -28,6 +39,22 @@ project uses [Semantic Versioning](https://semver.org/).
   records the exit (orjson once it is fixed, or the standard library `json`), a test fails after 2027-04-30 while it is
   still required, and the fixed 2026-12-10 cut-off is gone so relocks can pick up later security fixes. (`9771725`)
 - The media conformance suite now holds all 22 design fixtures (added `discogs-non-object-entries`, `discogs-prototype-key-names`, `musicbrainz-non-object-mediums`), and `src/common/media_taxonomy/source.json` records design's contract digest `5b851c58…` (design `36db27b`). `just media-taxonomy-check` fails when a vendored fixture, the manifest or that digest drifts. (`fdaf4f8`)
+
+### Feat
+
+- **python**: support Python 3.15 alongside 3.14
+
+### Fix
+
+- **redaction**: remove credentials from every connection log line and close gaps in redact_secrets
+- **common**: make every public callable introspectable at run time
+- **scripts**: make just setup and the docs match reality
+- **health**: redact credentials in every form before they reach the log
+- **health,config**: stop serving exception text, make stop() safe, drop the default broker password
+- **media**: vendor all 22 design fixtures and pin the contract digest
+- **docs**: pin consumers by release tag and record the end of meteorjson
+- **api-gate**: compare with the last release and see every kind of break
+- **deps**: update urllib3 to 2.8.1
 
 ## v0.3.3 (2027-01-01)
 
