@@ -5,6 +5,19 @@ All notable changes to the GrooveMap Python libraries will be documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project uses [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Release notes
+
+- A rejected setting no longer has its value repeated in the error. `POSTGRES_HOST=user:password@host` used to
+  stop a service with a message that quoted `password@host`, which every service logs; it now says that the host
+  seems to hold a user name or password and where to put them. `POSTGRES_PORT`, `VALKEY_DB`, `VALKEY_TLS`,
+  `VALKEY_TLS_VERIFY_HOSTNAME`, `VALKEY_TLS_CA_FILE`, `VALKEY_TLS_CERT_FILE`, `VALKEY_TLS_KEY_FILE`,
+  `NEO4J_TLS_ENABLED`, `NEO4J_TLS_VERIFY` and every `*_FILE` secret path are treated the same way, and the value is
+  also gone from the error's cause and context. Secret-file errors now give the operating system's reason instead
+  of the path. The same values are accepted and rejected as before, still with `ValueError`; only the text changes.
+  (`75e87fb`)
+
 ## v0.4.0 (2027-01-02)
 
 ### Before you upgrade
