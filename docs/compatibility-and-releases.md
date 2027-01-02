@@ -2,9 +2,10 @@
 
 ## Supported environment
 
-Both distributions require Python 3.14 and are typed (`py.typed`). The supported interpreter
-line is Python 3.14, and CI pins that line to Python 3.14.7 through `.mise.toml`.
-Future Python lines are not considered supported until a dedicated validation lane passes.
+Both distributions require Python 3.14 or 3.15 (`>=3.14,<3.16`) and are typed (`py.typed`). The
+development version is Python 3.14, pinned to Python 3.14.7 in CI through `.mise.toml`. CI also runs
+the unit tests on Python 3.15 in a second job (`python-3-15`), against the same lock file. Python
+lines after 3.15 are not considered supported until a dedicated validation lane passes.
 Optional integrations are supported only when installed through the corresponding
 `groovemap-runtime` extra.
 

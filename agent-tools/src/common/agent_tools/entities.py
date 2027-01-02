@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
 
-
-if TYPE_CHECKING:
-    from common.agent_tools.schemas import MediaBlock
+from common.agent_tools.schemas import MediaBlock  # noqa: TC001 - runtime annotation introspection needs this name.
 
 
 HandlerFn = Callable[[Any, str], Awaitable[dict[str, Any] | None]]

@@ -4,9 +4,10 @@ import asyncio
 import contextlib
 import logging
 import weakref
+from collections.abc import AsyncIterator  # noqa: TC003 - runtime annotation introspection needs this name.
 from contextlib import asynccontextmanager
 from time import monotonic, perf_counter
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
 
 import psycopg
 from psycopg.errors import DatabaseError, DataError, IntegrityError, InterfaceError, OperationalError
@@ -22,10 +23,6 @@ from .db_resilience import (
     DatabaseUnavailableError,
     ExponentialBackoff,
 )
-
-
-if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
 
 
 logger = logging.getLogger(__name__)

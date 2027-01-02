@@ -4,11 +4,7 @@ from __future__ import annotations
 
 from logging.handlers import RotatingFileHandler
 from os import getenv
-from typing import TYPE_CHECKING
-
-
-if TYPE_CHECKING:
-    from pathlib import Path
+from pathlib import Path  # noqa: TC003 - runtime annotation introspection needs this name.
 
 
 DEFAULT_LOG_FILE_MAX_BYTES = 100 * 1024 * 1024

@@ -136,7 +136,7 @@ def validate_contracts() -> dict[str, Any]:
     assert runtime["name"] == "groovemap-runtime"
     assert agent_tools["name"] == "groovemap-agent-tools"
     assert runtime["version"] == agent_tools["version"]
-    assert runtime["requires-python"] == agent_tools["requires-python"] == ">=3.14,<3.15"
+    assert runtime["requires-python"] == agent_tools["requires-python"] == ">=3.14,<3.16"
     assert agent_tools["dependencies"] == [f"groovemap-runtime=={runtime['version']}"]
     return {
         "documents_sha256": hashes,

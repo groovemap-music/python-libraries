@@ -84,7 +84,8 @@ longer pass.
 | `tests/test_batch_integration.py` | RabbitMQ and PostgreSQL; two of its tests stop the database container | `RABBITMQ_HOST` and `POSTGRES_HOST` (`POSTGRES_CONTAINER` for the two container tests) |
 | `tests/test_postgres_pool_lifecycle.py` | PostgreSQL | `POSTGRES_HOST` |
 | `tests/test_postgres_pool_probe_ttl.py` | PostgreSQL | `POSTGRES_HOST` |
-| `tests/test_probe_outside_lock.py` | PostgreSQL for its pool tests; Neo4j for the driver tests (CI has no Neo4j, so those skip) | `POSTGRES_HOST`; `NEO4J_URI` (plus `NEO4J_CONTAINER` for the pause test) |
+| `tests/test_probe_outside_lock.py` | PostgreSQL for its pool tests; Neo4j for the driver tests | `POSTGRES_HOST`; `NEO4J_URI` and `NEO4J_PASSWORD` (plus `NEO4J_CONTAINER` for the pause test) |
+| `tests/test_neo4j_integration.py` | Neo4j: connect, a retried transient error, a wrong password, a server that is down, a session after the server drops the connection, and close, for the sync and async drivers | `NEO4J_URI` and `NEO4J_PASSWORD` |
 
 | Variable | Meaning | Default |
 | --- | --- | --- |
@@ -103,9 +104,10 @@ longer pass.
 | `NEO4J_USER` | Neo4j user | `neo4j` |
 | `NEO4J_PASSWORD` | Neo4j password | empty |
 | `NEO4J_CONTAINER` | Name of the Neo4j container, which the tests pause with `docker` | unset |
+| `CI` | Set by GitHub Actions. When it is set, an integration test whose service is not configured fails instead of skipping | unset |
 
 The defaults for `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` differ between files, so
-set all three. These are the two containers CI starts, with the same image pins:
+set all three. These are the RabbitMQ and PostgreSQL containers CI starts, with the same image pins:
 
 ```bash
 docker run --detach --name python-libraries-rabbitmq --hostname python-libraries-rabbitmq \
@@ -130,22 +132,27 @@ POSTGRES_CONTAINER=python-libraries-postgres \
 just test-integration
 ```
 
-That is the CI configuration. Every test that needs RabbitMQ or PostgreSQL runs, and the live Neo4j driver
-tests in `tests/test_probe_outside_lock.py` skip, because CI has no Neo4j. `just test-integration`
-prints the exact passed and skipped counts. `uv run pytest -m integration --collect-only -q` lists what
-each file contributes. Which service a file needs is stated in its module docstring and its `skipif`
-reason (`RABBITMQ_HOST`, `POSTGRES_HOST`, `NEO4J_URI`). To run the Neo4j tests as well, start Neo4j and add
-`NEO4J_URI=bolt://127.0.0.1:7687 NEO4J_PASSWORD=<password> NEO4J_CONTAINER=python-libraries-neo4j`:
+Neo4j is the third container CI starts. Start it too, with the image the deployment repository pins
+(`docker-compose.yml`, the `neo4j` service), and wait until
+`docker exec python-libraries-neo4j cypher-shell --username neo4j --password groovemap "RETURN 1"` succeeds:
 
 ```bash
 docker run --detach --name python-libraries-neo4j --publish 7687:7687 \
-  --env NEO4J_AUTH=neo4j/<password> \
-  neo4j:2026-community@sha256:dbc377fb9cd8fe8dabc19d3041b197d5ca0ef8bae514cea175b8df265e5b7a76
+  --env NEO4J_ACCEPT_LICENSE_AGREEMENT=yes --env JAVA_TOOL_OPTIONS=--enable-native-access=ALL-UNNAMED \
+  --env NEO4J_AUTH=neo4j/groovemap \
+  neo4j:2026.11.0-community@sha256:c105b85158dc45022ad53f976d59feb00502d128292f1b75fe61aaa13b4847a2
 ```
 
-Every selected test then runs, with none skipped. Remove the containers afterwards with `docker rm -f -v <name>`.
+and add `NEO4J_URI=bolt://127.0.0.1:7687 NEO4J_USER=neo4j NEO4J_PASSWORD=groovemap
+NEO4J_CONTAINER=python-libraries-neo4j` to the command below. That is the CI configuration: every test that
+needs RabbitMQ, PostgreSQL or Neo4j runs. When a service is not configured, its tests skip on a workstation and
+**fail in CI** (the `CI` variable), so a missing service cannot read as green. `just test-integration`
+prints the exact passed and skipped counts. `uv run pytest -m integration --collect-only -q` lists what
+each file contributes. Which service a file needs is stated in its module docstring and in the table above.
 
-CI provisions the RabbitMQ and PostgreSQL containers above, waits for both to be ready, and
+With all three services running, every selected test runs and none is skipped. Remove the containers afterwards with `docker rm -f -v <name>`.
+
+CI provisions the RabbitMQ, PostgreSQL and Neo4j containers above, waits for all three to be ready, and
 passes `just test-integration` through the reusable workflow's integration command. That
 command is part of the single `required` job, so a heartbeat-negotiation or reconnect failure
 blocks both ordinary and Dependabot pull requests with no actor-specific reduced path.

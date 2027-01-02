@@ -8,7 +8,7 @@ version = "0.3.3"
 description = "Runtime resilience, health, normalization, and observability primitives for GrooveMap services"
 authors = [{name = "Robert Wlodarczyk", email = "robert@simplicityguy.com"}]
 readme = "README.md"
-requires-python = ">=3.14,<3.15"
+requires-python = ">=3.14,<3.16"
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -16,6 +16,7 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Typing :: Typed",
 ]
 license = "MIT"
@@ -30,7 +31,7 @@ metrics = ["prometheus-client>=0.26.0"]
 neo4j = ["neo4j-rust-ext>=6.3.0.0"]
 otel = ["opentelemetry-api>=1.40.0", "opentelemetry-exporter-otlp-proto-http>=1.40.0", "opentelemetry-instrumentation-system-metrics>=0.61b0", "opentelemetry-sdk>=1.40.0"]
 otel-http = ["opentelemetry-instrumentation-fastapi>=0.61b0", "opentelemetry-instrumentation-httpx>=0.61b0"]
-postgres = ["psycopg[binary]>=3.3.5"]
+postgres = ["psycopg[binary]>=3.3.6"]
 rabbitmq = ["aio-pika>=10.0.1", "pika>=1.4.4"]
 all = [
     "aio-pika>=10.0.1",
@@ -43,7 +44,7 @@ all = [
     "opentelemetry-sdk>=1.40.0",
     "pika>=1.4.4",
     "prometheus-client>=0.26.0",
-    "psycopg[binary]>=3.3.5",
+    "psycopg[binary]>=3.3.6",
 ]
 
 [project.urls]

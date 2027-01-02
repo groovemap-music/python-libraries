@@ -6,18 +6,15 @@ import asyncio
 import contextlib
 import logging
 from collections import deque
+from collections.abc import Callable, Sequence  # noqa: TC003 - runtime annotation introspection needs these names.
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from functools import partial
 from time import monotonic, perf_counter
-from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeVar
+from types import TracebackType  # noqa: TC003
+from typing import Any, Literal, Protocol, TypeVar
 
 from common.delivery import Delivery, DeliveryObserver, DeliveryResult, FailureClassifier, FailureKind, Settlement, requeue_or_dead_letter
-
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
-    from contextlib import AbstractContextManager
-    from types import TracebackType
 
 
 logger = logging.getLogger(__name__)

@@ -37,8 +37,8 @@ def wheel_metadata(path: Path) -> tuple[str, set[str]]:
 def validate_metadata(metadata: Message) -> None:
     """Validate the PEP 621 metadata emitted into each distribution."""
     assert metadata["License-Expression"] == "MIT"
-    assert SpecifierSet(str(metadata["Requires-Python"])) == SpecifierSet(">=3.14,<3.15")
-    assert "Programming Language :: Python :: 3.14" in metadata.get_all("Classifier", [])
+    assert SpecifierSet(str(metadata["Requires-Python"])) == SpecifierSet(">=3.14,<3.16")
+    assert {"Programming Language :: Python :: 3.14", "Programming Language :: Python :: 3.15"} <= set(metadata.get_all("Classifier", []))
     project_urls = metadata.get_all("Project-URL", [])
     assert f"Repository, {REPOSITORY}" in project_urls
     assert "Homepage, https://groovemap.music" in project_urls
