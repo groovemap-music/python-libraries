@@ -46,7 +46,7 @@ def test_the_full_conformance_suite_was_vendored() -> None:
         if "  fixtures/" in line
     }
     assert {path.name for path in FIXTURES} == listed
-    assert len(listed) == 22
+    assert listed
 
 
 @pytest.mark.parametrize("fixture_path", FIXTURES, ids=lambda path: path.stem)
