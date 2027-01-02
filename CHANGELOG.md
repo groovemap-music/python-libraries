@@ -5,6 +5,23 @@ All notable changes to the GrooveMap Python libraries will be documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project uses [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Release notes
+
+- `POSTGRES_HOST` with a user name or password in it now stops the service at start-up, in every form:
+  `user:password@host`, `user:password@host:5432` and `password@host`. The last two used to be accepted as a host
+  name. They could never connect, because no host name contains an `@`, and the password reached the log when the
+  driver failed to resolve the name. The error says to set the host alone or `host:port` and to put the credentials in
+  `POSTGRES_USERNAME` and `POSTGRES_PASSWORD`. A Unix socket directory (leading `/`) and an abstract socket
+  (leading `@`) are accepted as before. (`72659a4`)
+- The OTLP endpoint is logged without its user name, password and query string, in the two start-up lines and in the
+  exporters' own failure messages, which keep the reason for the failure. (`72659a4`)
+- Errors about `POSTGRES_HOST` (its port part included), `VALKEY_TLS_KEY_FILE` and every `<VAR>_FILE` secret path no
+  longer repeat the value, in the message, its cause or its context, because a secret is easily pasted there. They
+  name the setting and what it must hold, and secret-file errors give the operating system's reason. Errors about
+  other settings still show the value. (`75e87fb`)
+
 ## v0.4.0 (2027-01-02)
 
 ### Before you upgrade

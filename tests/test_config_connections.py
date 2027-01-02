@@ -187,9 +187,9 @@ def test_get_secret_fails_rather_than_falling_back_when_the_file_is_unreadable(m
     monkeypatch.setenv("TEST_SECRET_FILE", str(missing))
     monkeypatch.setenv("TEST_SECRET", "from-env")
 
-    with pytest.raises(ValueError, match=r"Cannot read secret file for TEST_SECRET: .*missing") as raised:
+    with pytest.raises(ValueError, match=r"Cannot read secret file for TEST_SECRET \(No such file or directory\)") as raised:
         config.get_secret("TEST_SECRET", "fallback")
-    assert isinstance(raised.value.__cause__, OSError)
+    assert isinstance(raised.value.__cause__, FileNotFoundError)
 
 
 def test_get_secret_does_not_put_the_secret_in_the_error(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

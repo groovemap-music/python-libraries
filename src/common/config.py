@@ -5,6 +5,7 @@ import logging
 import sys
 import warnings
 from importlib import import_module
+from ipaddress import IPv6Address
 from os import getenv
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, overload
@@ -23,6 +24,12 @@ from common.log_rotation import build_rotating_file_handler
 
 logger = structlog.get_logger(__name__)
 
+# Ends the error for a setting where a secret is easily pasted by mistake (POSTGRES_HOST, a private key
+# file, <VAR>_FILE). Services log these errors when they stop, and ``redact_secrets`` cannot recognise a
+# password with nothing around it. Such an error must not keep an exception that quotes the value as its
+# cause or context either. Errors for other settings do show the value, so a typo is easy to find.
+_NOT_SHOWN = "The value is not shown because it may hold a secret."
+
 
 @overload
 def get_secret(env_var: str, default: str) -> str: ...  # pragma: no cover
@@ -38,13 +45,20 @@ def get_secret(env_var: str, default: str | None = None) -> str | None:
     Supports Docker Compose runtime secrets via the _FILE convention:
     if <VAR>_FILE is set, reads the secret value from that file path.
     Falls back to the plain <VAR> environment variable otherwise.
+
+    An unreadable file raises ``ValueError`` with the operating system's reason. The path is left
+    out of the error and its cause, because the secret itself is easily put in <VAR>_FILE.
     """
     file_path = getenv(f"{env_var}_FILE")
     if file_path:
         try:
             return Path(file_path).read_text().strip()
         except OSError as exc:
-            raise ValueError(f"Cannot read secret file for {env_var}: {file_path!r}") from exc
+            cause = OSError(exc.errno, exc.strerror)  # The same error without its filename.
+        raise ValueError(
+            f"Cannot read secret file for {env_var} ({cause.strerror}). "
+            f"{env_var}_FILE must be the path of a readable file, not the secret itself. {_NOT_SHOWN}"
+        ) from cause
     return getenv(env_var) if default is None else getenv(env_var, default)
 
 
@@ -90,6 +104,14 @@ def get_neo4j_uri() -> str:
 _MAX_PORT = 65535
 
 
+def _parse_int(raw: str) -> int | None:
+    """Return ``raw`` as an integer, or None so the caller can raise without a context that quotes it."""
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
+
 def _coerce_port(value: str | None, default_port: int, name: str = "port") -> int:
     """Parse a port string, using default_port when blank and raising ValueError when invalid.
 
@@ -105,6 +127,45 @@ def _coerce_port(value: str | None, default_port: int, name: str = "port") -> in
         raise ValueError(f"{name} must be an integer, got {raw!r}") from None
     if not 1 <= port <= _MAX_PORT:
         raise ValueError(f"{name} must be between 1 and {_MAX_PORT}, got {port}")
+    return port
+
+
+def _is_ipv6(value: str) -> bool:
+    try:
+        IPv6Address(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _is_connectable_host(entry: str) -> bool:
+    """Return whether one host of a list holding an "@" is a socket, a name or an IPv6 address.
+
+    libpq reads a leading "/" as a Unix socket directory and a leading "@" as an abstract socket;
+    only those may contain an "@". A colon outside an IPv6 address is the start of ``user:password``.
+    """
+    return entry.startswith(("/", "@")) or ("@" not in entry and (":" not in entry or _is_ipv6(entry)))
+
+
+def _check_postgres_host(host: str, port_str: str = "") -> str:
+    """Return ``host``, raising ``ValueError`` when it or the port text holds a user name or password."""
+    if "@" in port_str or ("@" in host and not all(_is_connectable_host(entry) for entry in host.split(","))):
+        raise ValueError(
+            "POSTGRES_HOST contains '@', which a host name cannot hold, so it seems to hold a user name or password. "
+            "Set it to the host alone or to host:port, such as db:5432, and put the credentials in "
+            f"POSTGRES_USERNAME and POSTGRES_PASSWORD. {_NOT_SHOWN}"
+        )
+    return host
+
+
+def _embedded_port(port_str: str, default_port: int) -> int:
+    """Parse the port in POSTGRES_HOST without showing it: ``user:password`` puts the password there."""
+    if not port_str.strip():
+        return default_port
+    port = _parse_int(port_str)
+    if port is None or not 1 <= port <= _MAX_PORT:
+        problem = "it is not a whole number" if port is None else "it is outside that range"
+        raise ValueError(f"POSTGRES_HOST port must be an integer between 1 and {_MAX_PORT}, and {problem}. {_NOT_SHOWN}")
     return port
 
 
@@ -127,6 +188,10 @@ def parse_postgres_host_port(value: str | None, default_port: int = 5432) -> tup
 
     The host is stripped of surrounding whitespace. An embedded port that is not an integer
     in ``1..65535`` raises ``ValueError``; an empty one (``"host:"``) uses ``default_port``.
+
+    A value holding credentials (``"user:password@host:5432"``, ``"password@host"``) raises
+    ``ValueError`` too, because no host name contains an "@". A Unix socket directory (leading
+    "/") and an abstract socket (leading "@") are left alone. No error repeats the value.
     """
     raw = (value or "").strip()
     if not raw:
@@ -139,19 +204,19 @@ def parse_postgres_host_port(value: str | None, default_port: int = 5432) -> tup
             host = raw[1:end].strip()
             rest = raw[end + 1 :]
             if rest.startswith(":") and rest[1:]:
-                return host, _coerce_port(rest[1:], default_port, "POSTGRES_HOST port")
-            return host, default_port
+                return _check_postgres_host(host, rest[1:]), _embedded_port(rest[1:], default_port)
+            return _check_postgres_host(host), default_port
         # Malformed bracket — fall through and treat the whole value as a host.
 
     # Bare IPv6 literal (more than one colon, no brackets) — no port to extract.
     if raw.count(":") > 1:
-        return raw, default_port
+        return _check_postgres_host(raw), default_port
 
     if ":" in raw:
         host, _, port_str = raw.partition(":")
-        return (host.strip() or "localhost"), _coerce_port(port_str, default_port, "POSTGRES_HOST port")
+        return _check_postgres_host(host.strip() or "localhost", port_str), _embedded_port(port_str, default_port)
 
-    return raw, default_port
+    return _check_postgres_host(raw), default_port
 
 
 def _coerce_pool_size(value: str | None, default: int) -> int:
@@ -298,13 +363,18 @@ def _is_truthy(value: str | None) -> bool:
     return (value or "").strip().lower() in _TRUTHY_TOKENS
 
 
-def _valkey_tls_file(name: str) -> str | None:
-    """Return the path in ``name`` if set, requiring it to be an existing file."""
+def _valkey_tls_file(name: str, *, show_value: bool = True) -> str | None:
+    """Return the path in ``name`` if set, requiring it to be an existing file.
+
+    ``show_value=False`` keeps the value out of the error, for a file whose contents are secret.
+    """
     raw = (getenv(name) or "").strip()
     if not raw:
         return None
     if not Path(raw).is_file():
-        raise ValueError(f"{name} must point to an existing file, got {raw!r}")
+        if show_value:
+            raise ValueError(f"{name} must point to an existing file, got {raw!r}")
+        raise ValueError(f"{name} must be the path of an existing file, not the contents of one. {_NOT_SHOWN}")
     return raw
 
 
@@ -323,7 +393,7 @@ def valkey_tls_query() -> str:
         return ""
     ca_file = _valkey_tls_file("VALKEY_TLS_CA_FILE")
     cert_file = _valkey_tls_file("VALKEY_TLS_CERT_FILE")
-    key_file = _valkey_tls_file("VALKEY_TLS_KEY_FILE")
+    key_file = _valkey_tls_file("VALKEY_TLS_KEY_FILE", show_value=False)
     if (cert_file is None) != (key_file is None):
         raise ValueError("VALKEY_TLS_CERT_FILE and VALKEY_TLS_KEY_FILE must be set together")
     verify_hostname = _strict_bool("VALKEY_TLS_VERIFY_HOSTNAME", default=True)
