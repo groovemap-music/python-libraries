@@ -86,7 +86,7 @@ longer pass.
 | --- | --- | --- |
 | `RABBITMQ_HOST` | Broker host | unset |
 | `RABBITMQ_USERNAME` | Broker user | `groovemap` |
-| `RABBITMQ_PASSWORD` | Broker password | `groovemap` |
+| `RABBITMQ_PASSWORD` | Broker password (tests only; the library has no default) | `groovemap` |
 | `RABBITMQ_AMQP_PORT` | AMQP port | `5672` |
 | `RABBITMQ_MGMT_PORT` | Management API port | `15672` |
 | `POSTGRES_HOST` | PostgreSQL host | unset |

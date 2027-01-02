@@ -224,7 +224,7 @@ def test_get_secret_without_a_file(monkeypatch: pytest.MonkeyPatch, settings: di
 @pytest.mark.parametrize(
     ("settings", "expected"),
     [
-        ({}, "amqp://groovemap:groovemap@rabbitmq:5672/%2F"),
+        ({"RABBITMQ_PASSWORD": "pw"}, "amqp://groovemap:pw@rabbitmq:5672/%2F"),
         (
             {"RABBITMQ_USERNAME": "svc", "RABBITMQ_PASSWORD": "pw", "RABBITMQ_HOST": "mq.internal", "RABBITMQ_PORT": "5671"},
             "amqp://svc:pw@mq.internal:5671/%2F",
@@ -236,6 +236,21 @@ def test_get_secret_without_a_file(monkeypatch: pytest.MonkeyPatch, settings: di
 def test_build_amqp_url(monkeypatch: pytest.MonkeyPatch, settings: dict[str, str], expected: str) -> None:
     _set(monkeypatch, settings)
     assert config.get_amqp_url() == expected
+
+
+@pytest.mark.parametrize("settings", [{}, {"RABBITMQ_PASSWORD": ""}, {"RABBITMQ_PASSWORD_FILE": ""}, {"RABBITMQ_USERNAME": "svc"}])
+def test_build_amqp_url_without_a_password_stops(monkeypatch: pytest.MonkeyPatch, settings: dict[str, str]) -> None:
+    _set(monkeypatch, settings)
+    with pytest.raises(ValueError, match=r"^RABBITMQ_PASSWORD is not set: set RABBITMQ_PASSWORD or RABBITMQ_PASSWORD_FILE$"):
+        config.get_amqp_url()
+
+
+def test_build_amqp_url_with_an_empty_password_file_stops(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    (tmp_path / "password").write_text("\n")
+    monkeypatch.setenv("RABBITMQ_PASSWORD_FILE", str(tmp_path / "password"))
+    monkeypatch.setenv("RABBITMQ_PASSWORD", "env-pass")
+    with pytest.raises(ValueError, match="RABBITMQ_PASSWORD is not set"):
+        config.get_amqp_url()
 
 
 def test_build_amqp_url_reads_credentials_from_secret_files(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -348,6 +363,7 @@ def test_neo4j_security_kwargs_are_accepted_by_the_driver(monkeypatch: pytest.Mo
 def test_the_private_connection_helpers_answer_like_the_public_ones(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("POSTGRES_HOST", "pg:6432")
     monkeypatch.setenv("RABBITMQ_HOST", "mq")
+    monkeypatch.setenv("RABBITMQ_PASSWORD", "pw")
     monkeypatch.setenv("NEO4J_HOST", "graph")
     monkeypatch.setenv("VALKEY_HOST", "cache")
 

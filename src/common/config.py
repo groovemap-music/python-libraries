@@ -52,10 +52,17 @@ def get_amqp_url() -> str:
     """Build AMQP connection URL from component secrets and environment variables.
 
     Reads the password via the standard _FILE secret convention (Docker secrets),
-    falling back to plain environment variables, then to defaults.
+    falling back to plain environment variables. The username defaults to ``groovemap``;
+    the password has no default.
+
+    Raises:
+        ValueError: If ``RABBITMQ_PASSWORD`` and ``RABBITMQ_PASSWORD_FILE`` are unset or
+            resolve to an empty value.
     """
     user = get_secret("RABBITMQ_USERNAME", "groovemap")
-    password = get_secret("RABBITMQ_PASSWORD", "groovemap")
+    password = get_secret("RABBITMQ_PASSWORD")
+    if not password:
+        raise ValueError("RABBITMQ_PASSWORD is not set: set RABBITMQ_PASSWORD or RABBITMQ_PASSWORD_FILE")
     host = getenv("RABBITMQ_HOST", "rabbitmq")
     port = getenv("RABBITMQ_PORT", "5672")
     return f"amqp://{_url_quote(user, safe='')}:{_url_quote(password, safe='')}@{host}:{port}/%2F"

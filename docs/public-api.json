@@ -634,7 +634,7 @@
           }
         },
         "protocol": false,
-        "signature": "(port, health_func, metrics_enabled=...)",
+        "signature": "(port, health_func, metrics_enabled=..., host=...)",
         "special_methods": true
       },
       "IdentifierValidationError": {
@@ -1524,6 +1524,11 @@
         "kind": "class",
         "members": {
           "do_GET": {
+            "call": "sync",
+            "kind": "method",
+            "signature": "(self)"
+          },
+          "do_HEAD": {
             "call": "sync",
             "kind": "method",
             "signature": "(self)"

@@ -84,7 +84,8 @@ class TestHealthServerGetHealthData:
         try:
             result = server.get_health_data()
             assert result["status"] == "unhealthy"
-            assert "database connection lost" in result["error"]
+            assert result["error"] == "health_check_failed"
+            assert "database connection lost" not in json.dumps(result)
             assert "timestamp" in result
         finally:
             server.server_close()
@@ -475,3 +476,173 @@ class TestHealthServerConcurrency:
             conn.close()
         finally:
             silent_sock.close()
+
+
+SECRET = "hunter2-made-up"
+
+
+def _within(seconds: float, call) -> bool:
+    """Run ``call`` in a daemon thread and report whether it returned within ``seconds``."""
+    worker = threading.Thread(target=call, daemon=True)
+    worker.start()
+    worker.join(seconds)
+    return not worker.is_alive()
+
+
+class TestHealthDoesNotLeakExceptions:
+    """F7: the exception text stays in the log, credentials removed."""
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            f"postgresql://svc:{SECRET}@db.internal:5432/app",
+            f"amqp://svc:{SECRET}@mq.internal:5672/%2F",
+            f"bolt://neo4j:{SECRET}@graph.internal:7687",
+        ],
+    )
+    def test_response_and_log_carry_no_password(self, url: str, caplog: pytest.LogCaptureFixture) -> None:
+        def boom() -> dict:
+            raise ConnectionError(f"could not connect to {url}")
+
+        server = HealthServer(0, boom, host="127.0.0.1")
+        server.start_background()
+        try:
+            with caplog.at_level("ERROR", logger="common.health_server"):
+                conn = HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+                conn.request("GET", "/health")
+                response = conn.getresponse()
+                raw = response.read().decode()
+        finally:
+            server.stop()
+
+        assert response.status == 503
+        body = json.loads(raw)
+        assert body["status"] == "unhealthy"
+        assert body["error"] == "health_check_failed"
+        assert "timestamp" in body
+        assert SECRET not in raw
+        assert "ConnectionError" in caplog.text
+        assert "***@" in caplog.text
+        assert SECRET not in caplog.text
+
+    def test_password_in_the_cause_is_not_served_or_logged(self, caplog: pytest.LogCaptureFixture) -> None:
+        def boom() -> dict:
+            try:
+                raise OSError(f"dial postgresql://svc:{SECRET}@db:5432/app failed")
+            except OSError as inner:
+                raise RuntimeError("health probe failed") from inner
+
+        server = HealthServer(0, boom)
+        try:
+            with caplog.at_level("ERROR", logger="common.health_server"):
+                data = server.get_health_data()
+        finally:
+            server.server_close()
+
+        assert SECRET not in json.dumps(data)
+        assert SECRET not in caplog.text
+        assert "OSError" in caplog.text
+
+
+class TestHealthRouting:
+    """F7: query strings, trailing slashes and HEAD."""
+
+    @pytest.fixture
+    def server(self):
+        server = HealthServer(0, lambda: {"status": "healthy"}, host="127.0.0.1")
+        server.start_background()
+        yield server
+        server.stop()
+
+    @pytest.mark.parametrize("path", ["/health", "/health?probe=1", "/health/", "/health/?probe=1"])
+    def test_get_variants_answer_the_same(self, server: HealthServer, path: str) -> None:
+        conn = HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        conn.request("GET", path)
+        response = conn.getresponse()
+        assert response.status == 200
+        assert json.loads(response.read())["status"] == "healthy"
+
+    def test_head_matches_get_status_without_a_body(self, server: HealthServer) -> None:
+        conn = HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        conn.request("HEAD", "/health?probe=1")
+        response = conn.getresponse()
+        assert response.status == 200
+        assert response.read() == b""
+
+    def test_head_of_an_unhealthy_service_is_503(self, server: HealthServer) -> None:
+        server.health_func = Mock(return_value={"status": "starting"})
+        conn = HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+        conn.request("HEAD", "/health")
+        assert conn.getresponse().status == 503
+
+    def test_other_paths_are_404(self, server: HealthServer) -> None:
+        for method, path in [("GET", "/healthz"), ("GET", "/"), ("HEAD", "/nope"), ("GET", "/metrics")]:
+            conn = HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+            conn.request(method, path)
+            assert conn.getresponse().status == 404
+
+
+class TestHealthHost:
+    def test_default_bind_address_is_unchanged(self) -> None:
+        server = HealthServer(0, Mock())
+        try:
+            assert server.server_address[0] == "0.0.0.0"  # noqa: S104
+        finally:
+            server.server_close()
+
+    def test_host_argument_binds_that_address(self) -> None:
+        server = HealthServer(0, Mock(), host="127.0.0.1")
+        try:
+            assert server.server_address[0] == "127.0.0.1"
+        finally:
+            server.server_close()
+
+
+class TestHealthLifecycle:
+    """F8: stop() and start_background() are defined in every order."""
+
+    def test_stop_before_start_returns_at_once(self) -> None:
+        server = HealthServer(0, Mock())
+        assert _within(4, server.stop)
+        assert server.socket.fileno() == -1
+
+    def test_stop_twice_returns_at_once(self) -> None:
+        server = HealthServer(0, Mock())
+        server.start_background()
+        assert _within(4, server.stop)
+        assert _within(4, server.stop)
+
+    def test_stop_twice_without_start_returns_at_once(self) -> None:
+        server = HealthServer(0, Mock())
+        assert _within(4, lambda: (server.stop(), server.stop()))
+
+    def test_stop_after_the_serving_thread_died_returns_at_once(self) -> None:
+        server = HealthServer(0, Mock())
+        server.thread = threading.Thread(target=lambda: None)
+        server.thread.start()
+        server.thread.join()
+        assert _within(4, server.stop)
+
+    def test_a_port_in_use_fails_in_the_constructor_and_leaves_nothing_to_hang(self) -> None:
+        first = HealthServer(0, Mock(), host="127.0.0.1")
+        try:
+            with pytest.raises(OSError):
+                HealthServer(first.server_address[1], Mock(), host="127.0.0.1")
+        finally:
+            assert _within(4, first.stop)
+
+    def test_start_twice_keeps_one_thread(self) -> None:
+        server = HealthServer(0, Mock(return_value={"status": "healthy"}))
+        try:
+            server.start_background()
+            first = server.thread
+            server.start_background()
+            assert server.thread is first
+        finally:
+            assert _within(4, server.stop)
+
+    def test_start_after_stop_raises_instead_of_serving_on_a_closed_socket(self) -> None:
+        server = HealthServer(0, Mock())
+        server.stop()
+        with pytest.raises(OSError, match="closed"):
+            server.start_background()
