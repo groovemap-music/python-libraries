@@ -4,8 +4,11 @@ import json
 import logging
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from threading import Thread
+from threading import Lock, Thread
 from typing import TYPE_CHECKING, Any, cast
+from urllib.parse import urlsplit
+
+from common.redaction import redacted_exception_chain
 
 
 if TYPE_CHECKING:
@@ -13,6 +16,9 @@ if TYPE_CHECKING:
 
 
 logger = logging.getLogger(__name__)
+
+#: Fixed reason served on ``/health`` when the health function raises. The exception text never leaves the process.
+HEALTH_CHECK_FAILED = "health_check_failed"
 
 
 class HealthHandler(BaseHTTPRequestHandler):
@@ -25,22 +31,44 @@ class HealthHandler(BaseHTTPRequestHandler):
     # thread instead of wedging the entire accept loop.
     timeout = 5
 
+    def _route(self) -> str | None:
+        """Return the request path without its query string or a trailing slash, or None if unparseable."""
+        try:
+            path = urlsplit(self.path).path
+        except ValueError:
+            return None
+        return path.rstrip("/") or "/"
+
+    def _bad_request(self) -> None:
+        self.send_response(400)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _send_health(self, *, head: bool) -> None:
+        # Get health data from the server instance
+        health_data = cast("HealthServer", self.server).get_health_data()
+
+        # Only report HTTP 200 for a genuinely healthy service. Any other status
+        # (e.g. "unhealthy", "starting") must return a non-2xx code so `curl -f`
+        # healthchecks (and Docker Compose's condition: service_healthy gating)
+        # actually reflect degraded/not-ready state instead of always reading green.
+        status_code = 200 if health_data.get("status") == "healthy" else 503
+        body = json.dumps(health_data).encode()
+        self.send_response(status_code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if not head:
+            self.wfile.write(body)
+
     def do_GET(self) -> None:
         """Handle GET requests."""
-        if self.path == "/health":
-            # Get health data from the server instance
-            health_data = cast("HealthServer", self.server).get_health_data()
-
-            # Only report HTTP 200 for a genuinely healthy service. Any other status
-            # (e.g. "unhealthy", "starting") must return a non-2xx code so `curl -f`
-            # healthchecks (and Docker Compose's condition: service_healthy gating)
-            # actually reflect degraded/not-ready state instead of always reading green.
-            status_code = 200 if health_data.get("status") == "healthy" else 503
-            self.send_response(status_code)
-            self.send_header("Content-Type", "application/json")
-            self.end_headers()
-            self.wfile.write(json.dumps(health_data).encode())
-        elif self.path == "/metrics" and cast("HealthServer", self.server).metrics_enabled:
+        route = self._route()
+        if route is None:
+            self._bad_request()
+        elif route == "/health":
+            self._send_health(head=False)
+        elif route == "/metrics" and cast("HealthServer", self.server).metrics_enabled:
             from prometheus_client import CONTENT_TYPE_LATEST, generate_latest  # noqa: PLC0415
 
             payload = generate_latest()
@@ -48,6 +76,17 @@ class HealthHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", CONTENT_TYPE_LATEST)
             self.end_headers()
             self.wfile.write(payload)
+        else:
+            self.send_response(404)
+            self.end_headers()
+
+    def do_HEAD(self) -> None:
+        """Handle HEAD requests for ``/health`` with the GET status and headers but no body."""
+        route = self._route()
+        if route is None:
+            self._bad_request()
+        elif route == "/health":
+            self._send_health(head=True)
         else:
             self.send_response(404)
             self.end_headers()
@@ -72,6 +111,7 @@ class HealthServer(ThreadingHTTPServer):
         port: int,
         health_func: Callable[[], dict[str, Any]],
         metrics_enabled: bool = False,
+        host: str = "0.0.0.0",  # noqa: S104  # nosec B104
     ):
         """Initialize health server.
 
@@ -79,48 +119,59 @@ class HealthServer(ThreadingHTTPServer):
             port: Port to listen on
             health_func: Function that returns current health data
             metrics_enabled: If True, serve Prometheus metrics at GET /metrics
+            host: Address to bind. The default ``0.0.0.0`` keeps containers checkable from
+                outside; pass ``127.0.0.1`` to keep a local run off the network.
         """
-        super().__init__(("0.0.0.0", port), HealthHandler)  # noqa: S104  # nosec B104
+        super().__init__((host, port), HealthHandler)
         self.health_func = health_func
         self.metrics_enabled = metrics_enabled
         self.thread: Thread | None = None
+        self._lifecycle = Lock()
 
     def get_health_data(self) -> dict[str, Any]:
         """Get current health data."""
         try:
             return self.health_func()
         except Exception as e:
-            logger.error(f"❌ Error getting health data: {e}")
+            logger.error("❌ Error getting health data: %s", redacted_exception_chain(e))
             return {
                 "status": "unhealthy",
-                "error": str(e),
+                "error": HEALTH_CHECK_FAILED,
                 "timestamp": datetime.now(UTC).isoformat(),
             }
 
     def start_background(self) -> None:
-        """Start server in background thread."""
+        """Start the server in a background thread. A second call while it runs does nothing.
+
+        Raises:
+            OSError: If the server was already closed (for example by ``stop()``).
+        """
 
         def run_server() -> None:
             logger.info(f"🏥 Health server listening on port {self.server_address[1]}")
-            self.serve_forever()
+            self.serve_forever(poll_interval=0.05)
 
-        self.thread = Thread(target=run_server, daemon=True)
-        self.thread.start()
+        with self._lifecycle:
+            if self.thread is not None and self.thread.is_alive():
+                return
+            if self.socket.fileno() == -1:
+                raise OSError("health server is closed; create a new HealthServer")
+            self.thread = Thread(target=run_server, daemon=True)
+            self.thread.start()
 
     def stop(self) -> None:
         """Stop the health server and release its listening socket.
 
-        socketserver.BaseServer.shutdown() only signals serve_forever() to
-        exit and blocks until it does — it does NOT close the bound
-        listening socket. Only server_close() releases that file
-        descriptor. Without it, stop()'s 'Stop the health server' contract
-        is only half kept: the accept loop stops, but the socket FD stays
-        open for the rest of the process. Guarded in
-        a finally so a join() timeout still lets the socket close.
+        Safe to call at any time, any number of times: before ``start_background()``,
+        twice, or after a start that failed. ``shutdown()`` blocks until a running
+        ``serve_forever()`` exits, so it is only called while the background thread is
+        alive; ``server_close()`` always runs to release the bound socket.
         """
+        with self._lifecycle:
+            thread = self.thread
         try:
-            self.shutdown()
-            if self.thread:
-                self.thread.join(timeout=5)
+            if thread is not None and thread.is_alive():
+                self.shutdown()
+                thread.join(timeout=5)
         finally:
             self.server_close()

@@ -508,16 +508,16 @@ repository-local `docs/emoji-guide.md` path.
 
 ## Health and metrics boundary
 
-`HealthServer(port, health_func, metrics_enabled=False)` serves:
+`HealthServer(port, health_func, metrics_enabled=False, host="0.0.0.0")` serves:
 
 - `GET /health`: `200` only when `health_func()` returns `{"status": "healthy"}`; otherwise
-  `503`. Exceptions are converted to an unhealthy response.
+  `503`. Exceptions are converted to `{"status": "unhealthy", "error": "health_check_failed", "timestamp": ...}`; the exception text goes to the log with URL credentials removed and is never served. The path matches without its query string or a trailing slash, and `HEAD /health` answers with the `GET` status and no body.
 - `GET /metrics`: `200` only when `metrics_enabled=True`; otherwise `404`. Enabling this route
   requires the `metrics` extra.
 - every other route: `404`.
 
 The consumer owns metric registration, port selection, startup, and shutdown. It must call
-`start_background()` and `stop()` as part of its own lifecycle. The library does not start a
+`start_background()` and `stop()` as part of its own lifecycle. `stop()` is safe before `start_background()` and when called twice; `start_background()` twice keeps one thread, and after `stop()` it raises `OSError`. `host` defaults to `0.0.0.0` so containers can be checked from outside; pass `127.0.0.1` for a local run. The library does not start a
 server during import and does not create application-specific metrics.
 
 ## Telemetry boundary
