@@ -558,7 +558,7 @@ wheels = [
 
 [[package]]
 name = "groovemap-agent-tools"
-version = "0.4.0"
+version = "0.4.1"
 source = { editable = "agent-tools" }
 dependencies = [
     { name = "groovemap-runtime" },
@@ -601,7 +601,7 @@ dev = [
 
 [[package]]
 name = "groovemap-runtime"
-version = "0.4.0"
+version = "0.4.1"
 source = { editable = "." }
 dependencies = [
     { name = "meteorjson" },
