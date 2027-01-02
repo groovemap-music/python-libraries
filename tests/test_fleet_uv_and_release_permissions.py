@@ -164,3 +164,34 @@ def test_script_exits_nonzero_on_the_old_caller(tmp_path: Path, caller: str) -> 
     callee = tmp_path / "callee.yml"
     callee.write_text(CALLEE)
     assert permissions.shortfalls(caller, callee.read_text())
+
+
+def _python3_scripts() -> list[Path]:
+    """The scripts a recipe starts with the bare `python3` on PATH, which may be older than the pinned one."""
+    justfile = (ROOT / "Justfile").read_text(encoding="utf-8")
+    return sorted({ROOT / name for name in re.findall(r"python3 (?:-\w+ )*(scripts/[\w.-]+\.py)", justfile)})
+
+
+def test_scripts_run_by_bare_python3_avoid_syntax_newer_than_python_3_8() -> None:
+    """`except A, B:` without parentheses is Python 3.14 only: on an older `python3` it is a SyntaxError."""
+    scripts = _python3_scripts()
+    assert ROOT / "scripts/check-fleet-uv.py" in scripts
+    for script in scripts:
+        assert not re.search(r"^\s*except\s+[\w.]+\s*,", script.read_text(encoding="utf-8"), re.MULTILINE), script.name
+
+
+_OLD_PYTHON = Path("/usr/bin/python3")
+
+
+@pytest.mark.skipif(
+    not _OLD_PYTHON.is_file() or subprocess.run([str(_OLD_PYTHON), "-c", "import tomllib"], check=False, capture_output=True).returncode == 0,  # noqa: S603
+    reason="no python3 older than 3.11 at /usr/bin/python3",
+)
+def test_old_python3_stops_with_one_plain_line_not_a_syntax_error() -> None:
+    result = subprocess.run([str(_OLD_PYTHON), "-I", str(ROOT / "scripts/check-fleet-uv.py")], check=False, capture_output=True, text=True)  # noqa: S603
+
+    assert result.returncode == 1
+    assert "SyntaxError" not in result.stderr
+    assert len(result.stderr.strip().splitlines()) == 1
+    assert "needs Python 3.11 or newer" in result.stderr
+    assert "mise exec -- just setup" in result.stderr

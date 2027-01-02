@@ -9,9 +9,14 @@ Install [mise](https://mise.jdx.dev/), then run:
 
 ```sh
 mise install
+eval "$(mise activate)"   # or prefix each command below with `mise exec --`
 just setup
 just check
 ```
+
+The scripts need the Python that mise pins (3.14). With an older `python3` first on `PATH`, `just setup`
+stops with a one-line message that says so. The first `just check` needs the network to fetch its pinned
+tools and dependencies; later runs work offline.
 
 `just setup` installs the locked workspace with every supported extra. `just check` is the gate
 CI runs: formatting, lint, types, tests, the public API and vocabulary checks, the build and the

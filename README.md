@@ -30,8 +30,8 @@ distribution installs a console command. See the local package contracts for the
 
 ## Use the libraries in a service
 
-Nothing is published to a package registry yet. Consumers depend on a release tag of this
-repository, plus the exact version, in their `pyproject.toml`:
+Nothing is published to a package registry. Consumers depend on a release tag of this
+repository, plus the exact version, in their `pyproject.toml` (some services pin a full commit SHA with `rev =`):
 
 ```toml
 [project]
@@ -45,7 +45,7 @@ groovemap-runtime = { git = "https://github.com/groovemap-music/python-libraries
 groovemap-agent-tools = { git = "https://github.com/groovemap-music/python-libraries.git", subdirectory = "agent-tools", tag = "v<version>" }
 ```
 
-Replace `<version>` with a version in the [changelog](CHANGELOG.md); each has a `v<version>` tag. uv does not
+Replace `<version>` with a version in the [changelog](CHANGELOG.md); each pushed release has a `v<version>` tag (`git ls-remote --tags origin`; `v0.2.0` was never pushed). uv does not
 enforce `==<version>` against a git source: it installs whatever version the tagged commit declares, with no
 warning (a request for `==0.1.0` from a 0.3.2 commit got 0.3.2). The tag keeps the version in your own
 `pyproject.toml`; also read the `uv.lock` version change: a new minor version on 0.x means the public API broke (see the
@@ -110,7 +110,7 @@ Only `VALKEY_*` variables are read.
 
 ## Contributing
 
-Install [mise](https://mise.jdx.dev/) and run `mise install`, `just setup` and `just check`. The recipe
+Install [mise](https://mise.jdx.dev/), run `mise install`, then activate mise in your shell (`eval "$(mise activate)"`) or prefix the commands with `mise exec --`: `just setup` and `just check`. The first `just check` needs the network (see [maintaining the libraries](docs/maintaining.md)); later runs work offline. The recipe
 surface, the integration tests and the release rehearsal are in [maintaining the libraries](docs/maintaining.md).
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the guide and [SECURITY.md](SECURITY.md) to report a vulnerability.
 

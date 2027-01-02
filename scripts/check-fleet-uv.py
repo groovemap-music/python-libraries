@@ -6,15 +6,25 @@ caught locally. uv stamps its own lock revision whenever it rewrites a lock (uv 
 0.13.7 writes 5), so a `uv` other than the `.mise.toml` pin silently changes the lock. Commitizen's
 `uv` version provider runs the `uv` on `PATH`, which is how `just bump` once wrote revision 3.
 
-Standard library only, so that it runs before and without uv: `python3 -I scripts/check-fleet-uv.py`.
+Standard library only, so that it runs before and without uv: `python3 -I scripts/check-fleet-uv.py`. It must also
+parse on any `python3`, so that an old one stops with the one-line message below instead of a SyntaxError: no
+parenthesis-free `except A, B` (Python 3.14 only) and no module-level import that needs a newer interpreter.
 """
 
 from __future__ import annotations
 
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
+
+
+try:
+    import tomllib
+except ImportError:  # `python3` on PATH is older than 3.11, so it is not the mise-pinned interpreter
+    raise SystemExit(
+        f"ERROR needs Python 3.11 or newer to read .mise.toml, found {sys.version.split()[0]} on PATH; "
+        'activate mise (`mise install`, then `eval "$(mise activate)"`) or run `mise exec -- just setup`'
+    ) from None
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,7 +45,9 @@ def running_version() -> str | None:
     """Return the version `uv --version` reports on `PATH`, or None when uv is unavailable."""
     try:
         reported = subprocess.run(["uv", "--version"], check=True, capture_output=True, text=True).stdout.split()  # noqa: S607 -- the PATH uv is the one under test
-    except OSError, subprocess.CalledProcessError:
+    except OSError:
+        return None
+    except subprocess.CalledProcessError:
         return None
     return reported[1] if len(reported) >= 2 else None
 

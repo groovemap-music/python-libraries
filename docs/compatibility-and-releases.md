@@ -28,12 +28,15 @@ Implementation submodules, leading-underscore helpers, deployment policy, consum
 resolver implementations, and application behavior are outside this promise. Deprecations should
 be documented for at least one minor release before removal when practical.
 
-Versions are tagged `v<version>` in this repository but not yet published to a package index, so
-consumers pin a release tag together with the exact version (`groovemap-runtime==<version>`), as
-shown in the [README](../README.md#use-the-libraries-in-a-service). The version is what tells a
+Releases are tagged `v<version>` on GitHub (`git ls-remote --tags origin` lists them; a tag can be missing
+there, and `v0.2.0` exists only in local clones). Nothing is published to a package index, and no GitHub
+release object is created from a tag, so a tag is a marker on a commit and not a download. A service
+takes the library as a git dependency pinned by `rev` in `[tool.uv.sources]`. The services in this
+organization pin a full commit SHA, which may be a release commit or a later one, together with the exact
+version (`groovemap-runtime==<version>`), as shown in the [README](../README.md#use-the-libraries-in-a-service). The version is what tells a
 consumer that two tags differ incompatibly, so it moves with every breaking change (see
 [Breaking changes carry their version bump](#breaking-changes-carry-their-version-bump)). A commit
-pin is only for validating an unreleased migration. Local development
+pin on a release commit is the same as its tag; a commit pin past the last tag is also for validating an unreleased migration. Local development
 linking belongs in an explicit uv source and must never place credentials in dependency URLs,
 manifests, lockfiles, Docker arguments, or image layers.
 
@@ -136,8 +139,9 @@ Each bump gets its annotated `v$version` tag at merge, on the bump commit as it 
 Commitizen finds the previous release by that tag, so until it exists `just bump-preview`, and
 with it `just check`, fails with `No tag found to do an incremental changelog`. Right after a
 release no commit needs a bump yet; `bump-preview` treats that result (Commitizen exit 3,
-`NO_COMMITS_FOUND`, or 21, `NO_COMMITS_TO_BUMP`) as a pass. One more state passes: the version is bumped but not yet tagged, which is where every release sits between its bump landing and its tag. `scripts/bump-preview.py` accepts it only when an earlier release tag is reachable and the newest `bump: version X → <version>` commit in `<last release tag>..HEAD` exists, however it was merged. Every non-merge commit in `HEAD` outside that bump's history (`git log --no-merges <bump>..HEAD`, which includes a fix merged beside the bump) must then leave the version alone: none may raise it by Commitizen's own rule over the whole message (so `type!:` and a `BREAKING CHANGE` footer count, even on a `docs:` commit), and none may be another bump. Merges and `ci:`, `docs:`, `chore:` or `test:` commits pass. It then prints `release v<version> pending tag`. Any other untagged version, a version-raising commit after the bump, or a repository with no release tag at all still gets the Commitizen result unchanged. Tags stay local: only the release
-owner pushes a tag, as part of an approved release.
+`NO_COMMITS_FOUND`, or 21, `NO_COMMITS_TO_BUMP`) as a pass. One more state passes: the version is bumped but not yet tagged, which is where every release sits between its bump landing and its tag. `scripts/bump-preview.py` accepts it only when an earlier release tag is reachable and the newest `bump: version X → <version>` commit in `<last release tag>..HEAD` exists, however it was merged. Every non-merge commit in `HEAD` outside that bump's history (`git log --no-merges <bump>..HEAD`, which includes a fix merged beside the bump) must then leave the version alone: none may raise it by Commitizen's own rule over the whole message (so `type!:` and a `BREAKING CHANGE` footer count, even on a `docs:` commit), and none may be another bump. Merges and `ci:`, `docs:`, `chore:` or `test:` commits pass. It then prints `release v<version> pending tag`. Any other untagged version, a version-raising commit after the bump, or a repository with no release tag at all still gets the Commitizen result unchanged. The release owner alone pushes a tag, as part of an approved release. A pushed `v*` tag starts
+`release.yml`, which runs the pinned reusable release workflow. Read the run's result in the Actions tab
+before calling a tag released, because a run can end in `startup_failure` or `failure` and leave the tag in place.
 
 The exact version requirement documents intent; uv does not enforce it against a git source.
 With `groovemap-runtime` in `[tool.uv.sources]`, uv drops the `==<version>` specifier (and any
