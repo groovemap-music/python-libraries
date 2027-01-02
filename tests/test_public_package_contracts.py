@@ -171,7 +171,7 @@ def test_distribution_and_console_entry_point_contracts() -> None:
 
     assert runtime["name"] == "groovemap-runtime"
     assert agent_tools["name"] == "groovemap-agent-tools"
-    assert runtime["requires-python"] == agent_tools["requires-python"] == ">=3.14,<3.15"
+    assert runtime["requires-python"] == agent_tools["requires-python"] == ">=3.14,<3.16"
     assert runtime["version"] == agent_tools["version"]
     assert agent_tools["dependencies"] == [f"groovemap-runtime=={runtime['version']}"]
 
@@ -195,15 +195,17 @@ def test_documented_python_support_matches_the_pinned_ci_lane() -> None:
     ]
 
     assert mise["tools"]["python"] == "3.14.7"
-    # uv normalizes the lock's requires-python (">=3.14,<3.15" becomes "==3.14.*"), so the lock
-    # is checked for the interpreter window it admits rather than for one spelling of it.
+    # uv writes the lock's requires-python in its own spelling, so the lock is checked for the
+    # interpreter window it admits rather than for one spelling of it.
     locked_python = SpecifierSet(lock["requires-python"])
     assert Version("3.14.7") in locked_python
     assert Version("3.13.9") not in locked_python
-    assert Version("3.15.0") not in locked_python
+    assert Version("3.15.3") in locked_python
+    assert Version("3.16.0") not in locked_python
     for package in (runtime, agent_tools):
-        assert package["project"]["requires-python"] == ">=3.14,<3.15"
+        assert package["project"]["requires-python"] == ">=3.14,<3.16"
         assert "Programming Language :: Python :: 3.14" in package["project"]["classifiers"]
+        assert "Programming Language :: Python :: 3.15" in package["project"]["classifiers"]
         assert "Programming Language :: Python :: 3.13" not in package["project"]["classifiers"]
         assert package["tool"]["ruff"]["target-version"] == "py314"
         assert package["tool"]["mypy"]["python_version"] == "3.14"

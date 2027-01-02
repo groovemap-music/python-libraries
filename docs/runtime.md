@@ -1,7 +1,7 @@
 # `groovemap-runtime` contract
 
 `groovemap-runtime` supplies dependency-light runtime primitives through the `common` import
-package. Its supported interpreter line is Python 3.14, pinned to Python 3.14.7 in GrooveMap CI.
+package. Its supported interpreter lines are Python 3.14, pinned to Python 3.14.7 in GrooveMap CI, and Python 3.15.
 The distribution does not install a console command.
 
 ## Stable imports

@@ -23,6 +23,21 @@ jobs:
           persist-credentials: false
       - run: python3 -I scripts/verify-automation-pin.py --verify
 
+  python-3-15:
+    name: Python 3.15
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      # The locked workspace on the second supported interpreter. Python 3.14 stays the development
+      # version (.mise.toml) and runs the full gate in `required`.
+      - run: uv sync --all-packages --all-extras --dev --frozen --python 3.15
+      - run: uv run --frozen --python 3.15 pytest -m "not integration" -p no:cacheprovider
+
   required:
     uses: groovemap-music/automation/.github/workflows/reusable-ci.yml@8e00573c94eac5e4f9a5cad6b989b51f6572fde5 # v0.1.0
     with:
