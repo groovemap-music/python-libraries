@@ -526,6 +526,7 @@ def test_a_removed_name_fails_the_write_without_a_recording(
     )
     monkeypatch.setattr(check, "SNAPSHOT", ROOT / "docs/missing-public-api.json")
     monkeypatch.setattr(check, "release_snapshot", lambda: released)
+    monkeypatch.setattr(check, "current_version", lambda: "0.3.3")
 
     assert check.main([]) == 1
 
