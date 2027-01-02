@@ -23,6 +23,11 @@ from common.log_rotation import build_rotating_file_handler
 
 logger = structlog.get_logger(__name__)
 
+# A rejected setting is named but never repeated: services log these errors when they stop, and a
+# misplaced password has nothing around it that ``redact_secrets`` could recognise. For the same
+# reason no error here may keep the original exception as its cause or context, which quotes the value.
+_NOT_SHOWN = "The value is not shown because it may hold a secret."
+
 
 @overload
 def get_secret(env_var: str, default: str) -> str: ...  # pragma: no cover
@@ -38,13 +43,20 @@ def get_secret(env_var: str, default: str | None = None) -> str | None:
     Supports Docker Compose runtime secrets via the _FILE convention:
     if <VAR>_FILE is set, reads the secret value from that file path.
     Falls back to the plain <VAR> environment variable otherwise.
+
+    An unreadable file raises ``ValueError`` with the operating system's reason. The path is left
+    out of the error and its cause, because the secret itself is easily put in <VAR>_FILE.
     """
     file_path = getenv(f"{env_var}_FILE")
     if file_path:
         try:
             return Path(file_path).read_text().strip()
         except OSError as exc:
-            raise ValueError(f"Cannot read secret file for {env_var}: {file_path!r}") from exc
+            cause = OSError(exc.errno, exc.strerror)  # The same error without its filename.
+        raise ValueError(
+            f"Cannot read secret file for {env_var} ({cause.strerror}). "
+            f"{env_var}_FILE must be the path of a readable file, not the secret itself. {_NOT_SHOWN}"
+        ) from cause
     return getenv(env_var) if default is None else getenv(env_var, default)
 
 
@@ -90,6 +102,14 @@ def get_neo4j_uri() -> str:
 _MAX_PORT = 65535
 
 
+def _parse_int(raw: str) -> int | None:
+    """Return ``raw`` as an integer, or None so the caller can raise without a cause that quotes it."""
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
+
 def _coerce_port(value: str | None, default_port: int, name: str = "port") -> int:
     """Parse a port string, using default_port when blank and raising ValueError when invalid.
 
@@ -99,13 +119,23 @@ def _coerce_port(value: str | None, default_port: int, name: str = "port") -> in
     raw = (value or "").strip()
     if not raw:
         return default_port
-    try:
-        port = int(raw)
-    except ValueError:
-        raise ValueError(f"{name} must be an integer, got {raw!r}") from None
+    port = _parse_int(raw)
+    if port is None:
+        raise ValueError(f"{name} must be an integer between 1 and {_MAX_PORT}, and it is not a whole number. {_NOT_SHOWN}")
     if not 1 <= port <= _MAX_PORT:
-        raise ValueError(f"{name} must be between 1 and {_MAX_PORT}, got {port}")
+        raise ValueError(f"{name} must be an integer between 1 and {_MAX_PORT}, and it is outside that range. {_NOT_SHOWN}")
     return port
+
+
+def _postgres_host_port(raw: str, port_str: str, default_port: int) -> int:
+    """Parse the port embedded in the POSTGRES_HOST value ``raw``, explaining credentials put there."""
+    if "@" in raw and port_str.strip() and _parse_int(port_str) is None:
+        raise ValueError(
+            "POSTGRES_HOST port must be an integer, and POSTGRES_HOST contains '@', so it seems to hold a user name or password. "
+            "Set it to the host alone or to host:port, such as db:5432, and put the credentials in "
+            f"POSTGRES_USERNAME and POSTGRES_PASSWORD. {_NOT_SHOWN}"
+        )
+    return _coerce_port(port_str, default_port, "POSTGRES_HOST port")
 
 
 def parse_postgres_host_port(value: str | None, default_port: int = 5432) -> tuple[str, int]:
@@ -127,6 +157,7 @@ def parse_postgres_host_port(value: str | None, default_port: int = 5432) -> tup
 
     The host is stripped of surrounding whitespace. An embedded port that is not an integer
     in ``1..65535`` raises ``ValueError``; an empty one (``"host:"``) uses ``default_port``.
+    The error never repeats the value, which may hold a password (``"user:password@host"``).
     """
     raw = (value or "").strip()
     if not raw:
@@ -139,7 +170,7 @@ def parse_postgres_host_port(value: str | None, default_port: int = 5432) -> tup
             host = raw[1:end].strip()
             rest = raw[end + 1 :]
             if rest.startswith(":") and rest[1:]:
-                return host, _coerce_port(rest[1:], default_port, "POSTGRES_HOST port")
+                return host, _postgres_host_port(raw, rest[1:], default_port)
             return host, default_port
         # Malformed bracket — fall through and treat the whole value as a host.
 
@@ -149,7 +180,7 @@ def parse_postgres_host_port(value: str | None, default_port: int = 5432) -> tup
 
     if ":" in raw:
         host, _, port_str = raw.partition(":")
-        return (host.strip() or "localhost"), _coerce_port(port_str, default_port, "POSTGRES_HOST port")
+        return (host.strip() or "localhost"), _postgres_host_port(raw, port_str, default_port)
 
     return raw, default_port
 
@@ -214,12 +245,11 @@ def valkey_db() -> int:
     raw = (getenv("VALKEY_DB") or "").strip()
     if not raw:
         return 0
-    try:
-        db = int(raw)
-    except ValueError:
-        raise ValueError(f"VALKEY_DB must be an integer, got {raw!r}") from None
+    db = _parse_int(raw)
+    if db is None:
+        raise ValueError(f"VALKEY_DB must be an integer between 0 and {_VALKEY_MAX_DB}, and it is not a whole number. {_NOT_SHOWN}")
     if not 0 <= db <= _VALKEY_MAX_DB:
-        raise ValueError(f"VALKEY_DB must be between 0 and {_VALKEY_MAX_DB}, got {db}")
+        raise ValueError(f"VALKEY_DB must be an integer between 0 and {_VALKEY_MAX_DB}, and it is outside that range. {_NOT_SHOWN}")
     return db
 
 
@@ -283,7 +313,7 @@ def _strict_bool(name: str, default: bool) -> bool:
         return True
     if raw in _STRICT_FALSE:
         return False
-    raise ValueError(f"{name} must be one of true/1/yes/on or false/0/no/off, got {raw!r}")
+    raise ValueError(f"{name} must be one of true/1/yes/on or false/0/no/off. {_NOT_SHOWN}")
 
 
 _TRUTHY_TOKENS = frozenset({"true", "1", "yes"})
@@ -304,7 +334,7 @@ def _valkey_tls_file(name: str) -> str | None:
     if not raw:
         return None
     if not Path(raw).is_file():
-        raise ValueError(f"{name} must point to an existing file, got {raw!r}")
+        raise ValueError(f"{name} must be the path of an existing file, not the contents of one. {_NOT_SHOWN}")
     return raw
 
 
