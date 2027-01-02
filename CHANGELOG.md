@@ -15,6 +15,7 @@ project uses [Semantic Versioning](https://semver.org/).
 - The JSON log serializer depends on meteorjson, a temporary fork whose maintenance ends on 2027-05-31. `docs/runtime.md` now
   records the exit (orjson once it is fixed, or the standard library `json`), a test fails after 2027-04-30 while it is
   still required, and the fixed 2026-12-10 cut-off is gone so relocks can pick up later security fixes. (`9771725`)
+- The media conformance suite now holds all 22 design fixtures (added `discogs-non-object-entries`, `discogs-prototype-key-names`, `musicbrainz-non-object-mediums`), and `src/common/media_taxonomy/source.json` records design's contract digest `5b851c58…` (design `36db27b`). `just media-taxonomy-check` fails when a vendored fixture, the manifest or that digest drifts. (`fdaf4f8`)
 
 ## v0.3.3 (2027-01-01)
 

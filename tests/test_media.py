@@ -39,8 +39,14 @@ def _load(path: Path) -> dict[str, Any]:
 
 
 def test_the_full_conformance_suite_was_vendored() -> None:
-    """A missing fixture would silently weaken the suite below, so count them explicitly."""
-    assert len(FIXTURES) == 19
+    """A missing fixture would silently weaken the suite below, so compare with the contract."""
+    listed = {
+        line.partition("  ")[2].removeprefix("fixtures/")
+        for line in (FIXTURE_DIR / "contract.sha256").read_text().splitlines()
+        if "  fixtures/" in line
+    }
+    assert {path.name for path in FIXTURES} == listed
+    assert listed
 
 
 @pytest.mark.parametrize("fixture_path", FIXTURES, ids=lambda path: path.stem)
@@ -281,7 +287,7 @@ def test_typed_media_block_matches_what_the_mapper_returns() -> None:
 # The two tests below lock in deliberate divergences from the JavaScript reference mapper,
 # confirmed against the Rust mappers' differential tests. Do not "restore fidelity" to the
 # reference here: these are reference bugs, and reproducing them would put the three mappers
-# back out of agreement on malformed input. The 19 conformance fixtures do not cover either
+# back out of agreement on malformed input. The conformance fixtures do not cover either
 # case, so these tests are the only thing holding the rule.
 
 
