@@ -422,11 +422,13 @@ The configuration helpers deliberately remain small:
   empty password disables authentication. Defaults are `localhost:6379` and database 0.
   `VALKEY_DB` must be an integer in `0..255` (blank means 0); anything else raises
   `ValueError` rather than silently using database 0.
-- Errors about a rejected `POSTGRES_HOST`, `POSTGRES_PORT`, `VALKEY_DB`, `VALKEY_TLS*`, `NEO4J_TLS_*` or
-  `*_FILE` setting name the setting and what it must hold, and never repeat its value, because a password put in
-  the wrong setting would otherwise reach the log. `POSTGRES_HOST=user:password@host` is rejected with advice to
-  move the credentials to `POSTGRES_USERNAME` and `POSTGRES_PASSWORD`. `user:password@host:5432` is still
-  accepted as a host, and the PostgreSQL driver quotes it when it cannot resolve it.
+- `POSTGRES_HOST` is a host or `host:port`. A value holding a user name or password (`user:password@host`, with or
+  without a port, or `password@host`) raises `ValueError` with advice to use `POSTGRES_USERNAME` and
+  `POSTGRES_PASSWORD`, because no host name contains an `@`. A Unix socket directory (leading `/`) and an abstract
+  socket (leading `@`) are accepted.
+- Errors about a rejected setting show its value, so a typo is easy to find, except where a secret is easily
+  pasted: `POSTGRES_HOST` (its port part included), `VALKEY_TLS_KEY_FILE` and every `<VAR>_FILE`. Those name the
+  setting and what it must hold, and say that the value is not shown.
 - With `VALKEY_TLS` true (`true`/`1`/`yes`/`on`), `get_valkey_url()` returns a `valkeys://` URL
   carrying `ssl_cert_reqs=required`, `ssl_check_hostname=true` and, when set, `ssl_ca_certs`
   (`VALKEY_TLS_CA_FILE`), `ssl_certfile` / `ssl_keyfile` (`VALKEY_TLS_CERT_FILE` /
@@ -550,8 +552,9 @@ shuts both providers down. `get_meter(name, version=None)` returns a meter for r
 transport, resource, sampler, and propagator. Runtime and resilience instruments documented
 below are library-owned; application-domain metrics and spans remain consumer-owned.
 
-Both signals are pushed over OTLP HTTP/protobuf. The runtime never exposes a Prometheus scrape
-endpoint for OpenTelemetry metrics, and reads only standard OpenTelemetry environment
+Both signals are pushed over OTLP HTTP/protobuf. The endpoint is logged without its user name, password and
+query string, in the startup lines and in the exporters' own failure messages. The runtime never
+exposes a Prometheus scrape endpoint for OpenTelemetry metrics, and reads only standard OpenTelemetry environment
 variables:
 
 | Variable | Meaning | Default |

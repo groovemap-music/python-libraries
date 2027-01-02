@@ -33,6 +33,7 @@ live next door in :mod:`common.tracing`; this module owns provider lifecycle onl
 
 import asyncio
 import logging
+import re
 from asyncio import AbstractEventLoop, Task
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as distribution_version
@@ -274,6 +275,58 @@ def _configured_endpoint() -> str | None:
     return endpoint.strip() or None
 
 
+_ENDPOINT_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://")
+
+
+def _split_endpoint(endpoint: str) -> tuple[str, str, str]:
+    """Split an OTLP endpoint into what may be logged, its user-info, and its query string.
+
+    The last "@" ends the user-info, as in ``common.redaction``, so a password holding "/" is
+    removed whole. An "@" after a "?" or "#" may belong to a password or to the query string, and
+    nothing tells which, so then only the scheme is left to log. An endpoint without a scheme,
+    which the exporter rejects, is split the same way.
+    """
+    match = _ENDPOINT_SCHEME.match(endpoint)
+    scheme = match.group() if match else ""
+    rest = endpoint[len(scheme) :]
+    address, *tail = re.split(r"[?#]", rest, maxsplit=1)
+    query = "".join(tail)
+    shown = "***" if "@" in query else address.rpartition("@")[2]
+    return f"{scheme}{shown}", rest.rpartition("@")[0], query
+
+
+def _loggable_endpoint(endpoint: str | None) -> str | None:
+    """Return ``endpoint`` without its user name, password and query string."""
+    return _split_endpoint(endpoint)[0] if endpoint else endpoint
+
+
+class _EndpointSecretFilter(logging.Filter):
+    """Remove the endpoint's credentials and query string from the exporters' own log lines.
+
+    A failed export quotes the request path with its query string, and the whole endpoint when it
+    has no scheme. The reason for the failure stays readable.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        text = clean = record.getMessage()
+        for endpoint in (_configured_endpoint(), _configured_traces_endpoint()):
+            _, user_info, query = _split_endpoint(endpoint or "")
+            # The query string goes first, as written and as the HTTP client percent-encodes it: the
+            # user-info taken from an ambiguous endpoint overlaps it. A password holding "/" is cut
+            # there when the URL is parsed, so the pieces of the user-info are removed as well. Whole
+            # pieces only, or a one-letter user name would garble the reason.
+            if query:
+                clean = re.sub(r"([?#])\S+", r"\1***", clean.replace(query, "***"))
+            for secret in sorted({user_info, *re.split(r"[/?#@:]", user_info)} - {""}, key=len, reverse=True):
+                clean = re.sub(rf"(?<!\w){re.escape(secret)}(?!\w)", "***", clean)
+        if clean != text:
+            record.msg, record.args = clean, ()
+        return True
+
+
+_ENDPOINT_SECRET_FILTER = _EndpointSecretFilter()
+
+
 def _disabled_reason() -> str | None:
     """Return why metrics export is off, or None when it should be configured."""
     if (getenv("OTEL_METRICS_EXPORTER") or "").strip().lower() == _EXPORTER_DISABLED:
@@ -379,6 +432,7 @@ def _build_sdk_provider(service_name: str, service_version: str | None) -> SdkMe
 
     # Both the exporter (endpoint, headers, timeout, cumulative temporality) and the reader
     # (OTEL_METRIC_EXPORT_INTERVAL) read their own configuration from the standard env vars.
+    logging.getLogger(OTLPMetricExporter.__module__).addFilter(_ENDPOINT_SECRET_FILTER)
     reader = PeriodicExportingMetricReader(OTLPMetricExporter())
     return MeterProvider(resource=_build_resource(service_name, service_version), metric_readers=[reader])
 
@@ -391,6 +445,7 @@ def _build_sdk_tracer_provider(service_name: str, service_version: str | None) -
     from opentelemetry.sdk.trace import TracerProvider as _SdkTracerProvider  # noqa: PLC0415
     from opentelemetry.sdk.trace.export import BatchSpanProcessor  # noqa: PLC0415
 
+    logging.getLogger(OTLPSpanExporter.__module__).addFilter(_ENDPOINT_SECRET_FILTER)
     _default_the_sampler()
     # The exporter reads endpoint, headers, and timeout, the batch processor its queue and
     # schedule, and the provider its sampler, all from the standard environment variables.
@@ -419,7 +474,7 @@ def _install_meter_provider(service_name: str, service_version: str | None) -> M
     if metrics is not None:
         metrics.set_meter_provider(_sdk_provider)
     _install_runtime_metrics(_sdk_provider)
-    logger.info("📊 OpenTelemetry metrics configured for %r exporting to %s", service_name, _configured_endpoint())
+    logger.info("📊 OpenTelemetry metrics configured for %r exporting to %s", service_name, _loggable_endpoint(_configured_endpoint()))
     return _sdk_provider
 
 
@@ -462,7 +517,7 @@ def _install_tracer_provider(service_name: str, service_version: str | None) -> 
 
     if trace is not None:
         trace.set_tracer_provider(_sdk_tracer_provider)
-    logger.info("🧭 OpenTelemetry tracing configured for %r exporting to %s", service_name, _configured_traces_endpoint())
+    logger.info("🧭 OpenTelemetry tracing configured for %r exporting to %s", service_name, _loggable_endpoint(_configured_traces_endpoint()))
     return _sdk_tracer_provider
 
 
