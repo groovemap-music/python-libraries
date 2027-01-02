@@ -72,7 +72,7 @@ def test_the_maintaining_guide_documents_every_integration_file_and_variable() -
     readme = (REPO_ROOT / "docs/maintaining.md").read_text()
     files = _integration_files()
 
-    assert len(files) == 6
+    assert len(files) == 7
     for path in files:
         assert f"`tests/{path.name}`" in readme, f"maintaining guide does not list {path.name}"
         for variable in ENV_READ.findall(path.read_text()):
@@ -83,7 +83,7 @@ def test_the_maintaining_guide_gives_the_same_container_commands_as_ci() -> None
     readme = (REPO_ROOT / "docs/maintaining.md").read_text()
     workflow = (REPO_ROOT / ".github/workflows/ci.yml").read_text()
 
-    for image in re.findall(r"(?:rabbitmq|postgres):[\w.-]+@sha256:[0-9a-f]{64}", workflow):
+    for image in re.findall(r"(?:rabbitmq|postgres|neo4j):[\w.-]+@sha256:[0-9a-f]{64}", workflow):
         assert image in readme, f"maintaining guide does not use the image CI pins: {image}"
 
 

@@ -1,6 +1,6 @@
 """The health probe must not run under the handle lock, and a busy driver is not a dead one.
 
-Unit tests use a gated fake probe. The integration test (``NEO4J_URI`` set, ``integration`` marker) saturates a LIVE Neo4j
+Unit tests use a gated fake probe. The integration test (``integration`` marker; it skips without ``NEO4J_URI`` and fails in CI) saturates a LIVE Neo4j
 Bolt pool: a fake cannot reproduce the driver's real acquisition wait.
 """
 
@@ -382,7 +382,7 @@ def _live_driver(**kwargs: object) -> AsyncResilientNeo4jDriver:
 
 
 @pytest.mark.integration
-@pytest.mark.skipif(not _URI, reason="NEO4J_URI not set")
+@pytest.mark.usefixtures("require_live_neo4j")
 @pytest.mark.asyncio
 async def test_saturated_live_neo4j_is_kept_and_does_not_stall_callers() -> None:
     driver = _live_driver()
@@ -412,7 +412,7 @@ async def test_saturated_live_neo4j_is_kept_and_does_not_stall_callers() -> None
 
 
 @pytest.mark.integration
-@pytest.mark.skipif(not (_URI and _CONTAINER), reason="NEO4J_URI and NEO4J_CONTAINER not set")
+@pytest.mark.usefixtures("require_live_neo4j_container")
 @pytest.mark.asyncio
 async def test_hung_live_neo4j_is_replaced_within_a_bound() -> None:
     import subprocess
@@ -520,7 +520,7 @@ class TestNeo4jProgressEvidence:
 
 
 @pytest.mark.integration
-@pytest.mark.skipif(not _URI, reason="NEO4J_URI not set")
+@pytest.mark.usefixtures("require_live_neo4j")
 @pytest.mark.asyncio
 async def test_live_neo4j_failed_session_is_not_progress_but_completed_one_is() -> None:
     from neo4j.exceptions import ClientError
@@ -612,7 +612,7 @@ async def _fill_pool_and_probe(window: float, hold_for: float = 4.0) -> bool:
 
 
 @pytest.mark.integration
-@pytest.mark.skipif(not _URI, reason="NEO4J_URI not set")
+@pytest.mark.usefixtures("require_live_neo4j")
 @pytest.mark.asyncio
 async def test_live_neo4j_long_sessions_survive_only_with_a_wide_enough_window() -> None:
     assert await _fill_pool_and_probe(window=60.0) is True  # window wider than the sessions: healthy long sessions kept

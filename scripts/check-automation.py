@@ -43,6 +43,10 @@ def validate_ci() -> None:
             "rabbitmq-diagnostics -q ping",
             "--name python-libraries-postgres",
             "postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f",
+            "--name python-libraries-neo4j",
+            "neo4j:2026.11.0-community@sha256:c105b85158dc45022ad53f976d59feb00502d128292f1b75fe61aaa13b4847a2",
+            'echo "NEO4J_URI=bolt://127.0.0.1:7687"',
+            'echo "NEO4J_CONTAINER=python-libraries-neo4j"',
             'echo "RABBITMQ_HOST=127.0.0.1"',
             'echo "RABBITMQ_USERNAME=groovemap"',
             'echo "RABBITMQ_PASSWORD=groovemap"',
@@ -69,8 +73,8 @@ def validate_ci() -> None:
     job_names = [
         line.strip()[:-1] for line in jobs.splitlines() if line.startswith("  ") and not line.startswith("    ") and line.rstrip().endswith(":")
     ]
-    assert job_names == ["automation-pin", "required"], (
-        "ordinary and Dependabot pull requests must share one job graph: the pin check and the reusable CI"
+    assert job_names == ["automation-pin", "required", "python-3-15"], (
+        "ordinary and Dependabot pull requests must share one job graph: the pin check, the reusable CI and the Python 3.15 lane"
     )
     require_markers(
         workflow,
@@ -82,6 +86,9 @@ def validate_ci() -> None:
         },
         "Automation pin job",
     )
+    lane_job = jobs.split("  python-3-15:\n", 1)[1]
+    assert "secrets" not in lane_job and "--python 3.15" in lane_job, "the Python 3.15 lane runs the locked workspace on 3.15 and needs no secrets"
+    assert "permissions:\n      contents: read\n" in lane_job, "the Python 3.15 lane must have contents: read only"
     pin_job = jobs.split("  required:\n", 1)[0]
     assert "permissions:\n      contents: read\n" in pin_job, "the Automation pin job must have contents: read only"
     assert "secrets" not in pin_job and "check-command" not in pin_job and "setup-command" not in pin_job

@@ -4,7 +4,8 @@ Every integration test skips itself when its backing service is not configured, 
 when everything skipped. A run with no `RABBITMQ_HOST` or `POSTGRES_HOST` therefore looked green
 while proving nothing (`40 skipped`). This check reads the JUnit report of that run and requires
 every test file that has integration tests to have passed at least one of them. A single skipped
-test inside a file that did run is fine: the Neo4j tests, for example, skip without `NEO4J_URI`.
+test inside a file that did run is fine. In CI a test whose service is missing fails instead of skipping
+(`tests/conftest.py`), so this check is the second guard, for a whole file that ran nothing.
 
 Run it after `pytest -m integration --junitxml=<report>`: `scripts/check-integration-ran.py <report>`.
 """

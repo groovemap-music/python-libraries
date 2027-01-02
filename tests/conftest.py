@@ -9,6 +9,7 @@ instrumentation quiet, so an unisolated suite passes on a developer's machine an
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING
 
 import pytest
@@ -44,3 +45,30 @@ def isolated_otel_environment(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]
     for name in OTEL_ENVIRONMENT:
         monkeypatch.delenv(name, raising=False)
     yield
+
+
+def _require_environment(*names: str) -> None:
+    """Skip when a live service is not configured, except in CI, where a missing service is a failure.
+
+    A skip in CI reads as green while proving nothing, which is how the Neo4j wrappers went untested
+    against a real server. GitHub Actions (and most other CI systems) set ``CI``.
+    """
+    missing = [name for name in names if not os.environ.get(name)]
+    if not missing:
+        return
+    message = f"{' and '.join(missing)} not set"
+    if os.environ.get("CI"):
+        pytest.fail(f"{message}, but CI must provide a live service for this test", pytrace=False)
+    pytest.skip(message)
+
+
+@pytest.fixture
+def require_live_neo4j() -> None:
+    """Gate a test on a live Neo4j: skip locally, fail in CI."""
+    _require_environment("NEO4J_URI", "NEO4J_PASSWORD")
+
+
+@pytest.fixture
+def require_live_neo4j_container() -> None:
+    """Gate a test that pauses the Neo4j container with ``docker``: skip locally, fail in CI."""
+    _require_environment("NEO4J_URI", "NEO4J_PASSWORD", "NEO4J_CONTAINER")

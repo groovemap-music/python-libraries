@@ -23,21 +23,6 @@ jobs:
           persist-credentials: false
       - run: python3 -I scripts/verify-automation-pin.py --verify
 
-  python-3-15:
-    name: Python 3.15
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-      # The locked workspace on the second supported interpreter. Python 3.14 stays the development
-      # version (.mise.toml) and runs the full gate in `required`.
-      - run: uv sync --all-packages --all-extras --dev --frozen --python 3.15
-      - run: uv run --frozen --python 3.15 pytest -m "not integration" -p no:cacheprovider
-
   required:
     uses: groovemap-music/automation/.github/workflows/reusable-ci.yml@8e00573c94eac5e4f9a5cad6b989b51f6572fde5 # v0.1.0
     with:
@@ -105,6 +90,24 @@ jobs:
           exit 1
         fi
 
+        # The Neo4j wrappers are tested against a real server. The image is the one the deployment
+        # repository pins (docker-compose.yml, the neo4j service), by digest; the password is a throwaway.
+        docker rm -f -v python-libraries-neo4j >/dev/null 2>&1 || true
+        docker run --detach --name python-libraries-neo4j --publish 7687:7687 --env NEO4J_ACCEPT_LICENSE_AGREEMENT=yes --env JAVA_TOOL_OPTIONS=--enable-native-access=ALL-UNNAMED --env NEO4J_AUTH=neo4j/groovemap neo4j:2026.11.0-community@sha256:c105b85158dc45022ad53f976d59feb00502d128292f1b75fe61aaa13b4847a2
+        neo4j_ready=false
+        for attempt in $(seq 1 90); do
+          if docker exec python-libraries-neo4j cypher-shell --username neo4j --password groovemap "RETURN 1" >/dev/null 2>&1; then
+            neo4j_ready=true
+            break
+          fi
+          sleep 2
+        done
+        if [[ "${neo4j_ready}" != "true" ]]; then
+          echo "::error::python-libraries-neo4j did not become ready"
+          docker logs python-libraries-neo4j 2>&1 || true
+          exit 1
+        fi
+
         {
           echo "RABBITMQ_HOST=127.0.0.1"
           echo "RABBITMQ_USERNAME=groovemap"
@@ -114,6 +117,10 @@ jobs:
           echo "POSTGRES_PASSWORD=groovemap"
           echo "POSTGRES_DB=groovemap"
           echo "POSTGRES_CONTAINER=python-libraries-postgres"
+          echo "NEO4J_URI=bolt://127.0.0.1:7687"
+          echo "NEO4J_USER=neo4j"
+          echo "NEO4J_PASSWORD=groovemap"
+          echo "NEO4J_CONTAINER=python-libraries-neo4j"
         } >> "${GITHUB_ENV}"
       check-command: just check
       coverage-command: just coverage
@@ -128,3 +135,19 @@ jobs:
       upload-codecov: true
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  python-3-15:
+    name: Python 3.15
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      # The locked workspace on the second supported interpreter. Python 3.14 stays the development
+      # version (.mise.toml) and runs the full gate in `required`.
+      - run: uv sync --all-packages --all-extras --dev --frozen --python 3.15
+      - run: uv run --frozen --python 3.15 pytest -m "not integration" -p no:cacheprovider
