@@ -5,22 +5,26 @@ All notable changes to the GrooveMap Python libraries will be documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project uses [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## v0.4.1 (2027-01-02)
 
 ### Release notes
 
-- `POSTGRES_HOST` with a user name or password in it now stops the service at start-up, in every form:
-  `user:password@host`, `user:password@host:5432` and `password@host`. The last two used to be accepted as a host
-  name. They could never connect, because no host name contains an `@`, and the password reached the log when the
-  driver failed to resolve the name. The error says to set the host alone or `host:port` and to put the credentials in
-  `POSTGRES_USERNAME` and `POSTGRES_PASSWORD`. A Unix socket directory (leading `/`) and an abstract socket
-  (leading `@`) are accepted as before. (`72659a4`)
-- The OTLP endpoint is logged without its user name, password and query string, in the two start-up lines and in the
-  exporters' own failure messages, which keep the reason for the failure. (`72659a4`)
-- Errors about `POSTGRES_HOST` (its port part included), `VALKEY_TLS_KEY_FILE` and every `<VAR>_FILE` secret path no
-  longer repeat the value, in the message, its cause or its context, because a secret is easily pasted there. They
-  name the setting and what it must hold, and secret-file errors give the operating system's reason. Errors about
-  other settings still show the value. (`75e87fb`)
+- **Check `POSTGRES_HOST` before you upgrade.** A user name or password in it now stops the service at start-up. Set
+  the host alone or `host:port`, and put the credentials in `POSTGRES_USERNAME` and `POSTGRES_PASSWORD`. Such a value
+  never worked: `user:password@host` was already rejected, and `user:password@host:5432` and `password@host` were taken
+  as a host name, which cannot contain an `@`, so the connection always failed. Unix socket directories (leading `/`)
+  and abstract sockets (leading `@`) still work. (`72659a4`)
+- Passwords no longer appear in these log lines. Start-up errors about `POSTGRES_HOST`, `VALKEY_TLS_KEY_FILE` and the
+  `<VAR>_FILE` secret paths name the setting and what it must hold, not its value; errors about other settings still
+  show the value. The OTLP endpoint is logged without its user name, password and query string, in the start-up lines
+  and in the exporters' failure messages. (`75e87fb`, `72659a4`)
+- Coming from 0.4.0, nothing else changes; coming from 0.1.0 or 0.3.3, follow "Before you upgrade" under v0.4.0 below
+  and pin `v0.4.1` where it says `v0.4.0`. (`fa4793c`)
+
+### Fix
+
+- **config**: reject credentials in POSTGRES_HOST and keep them out of telemetry logs
+- **config**: explain a rejected setting without repeating its value
 
 ## v0.4.0 (2027-01-02)
 
