@@ -2,12 +2,13 @@
 
 import json
 import logging
-import re
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock, Thread
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import urlsplit
+
+from common.redaction import redacted_exception_chain
 
 
 if TYPE_CHECKING:
@@ -18,25 +19,6 @@ logger = logging.getLogger(__name__)
 
 #: Fixed reason served on ``/health`` when the health function raises. The exception text never leaves the process.
 HEALTH_CHECK_FAILED = "health_check_failed"
-
-_URL_CREDENTIALS = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*://)[^\s/@]*@")
-
-
-def _redact(text: str) -> str:
-    """Remove the ``user:password@`` part of any URL in ``text``."""
-    return _URL_CREDENTIALS.sub(r"\1***@", text)
-
-
-def _describe(exc: BaseException) -> str:
-    """Describe an exception and its causes with URL credentials removed, for the log only."""
-    parts: list[str] = []
-    seen: set[int] = set()
-    current: BaseException | None = exc
-    while current is not None and id(current) not in seen:
-        seen.add(id(current))
-        parts.append(f"{type(current).__name__}: {_redact(str(current))}")
-        current = current.__cause__ or current.__context__
-    return " <- ".join(parts)
 
 
 class HealthHandler(BaseHTTPRequestHandler):
@@ -49,10 +31,18 @@ class HealthHandler(BaseHTTPRequestHandler):
     # thread instead of wedging the entire accept loop.
     timeout = 5
 
-    def _route(self) -> str:
-        """Return the request path without its query string or a trailing slash."""
-        path = urlsplit(self.path).path
+    def _route(self) -> str | None:
+        """Return the request path without its query string or a trailing slash, or None if unparseable."""
+        try:
+            path = urlsplit(self.path).path
+        except ValueError:
+            return None
         return path.rstrip("/") or "/"
+
+    def _bad_request(self) -> None:
+        self.send_response(400)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def _send_health(self, *, head: bool) -> None:
         # Get health data from the server instance
@@ -74,7 +64,9 @@ class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         """Handle GET requests."""
         route = self._route()
-        if route == "/health":
+        if route is None:
+            self._bad_request()
+        elif route == "/health":
             self._send_health(head=False)
         elif route == "/metrics" and cast("HealthServer", self.server).metrics_enabled:
             from prometheus_client import CONTENT_TYPE_LATEST, generate_latest  # noqa: PLC0415
@@ -90,7 +82,10 @@ class HealthHandler(BaseHTTPRequestHandler):
 
     def do_HEAD(self) -> None:
         """Handle HEAD requests for ``/health`` with the GET status and headers but no body."""
-        if self._route() == "/health":
+        route = self._route()
+        if route is None:
+            self._bad_request()
+        elif route == "/health":
             self._send_health(head=True)
         else:
             self.send_response(404)
@@ -138,7 +133,7 @@ class HealthServer(ThreadingHTTPServer):
         try:
             return self.health_func()
         except Exception as e:
-            logger.error("❌ Error getting health data: %s", _describe(e))
+            logger.error("❌ Error getting health data: %s", redacted_exception_chain(e))
             return {
                 "status": "unhealthy",
                 "error": HEALTH_CHECK_FAILED,
@@ -154,7 +149,7 @@ class HealthServer(ThreadingHTTPServer):
 
         def run_server() -> None:
             logger.info(f"🏥 Health server listening on port {self.server_address[1]}")
-            self.serve_forever()
+            self.serve_forever(poll_interval=0.05)
 
         with self._lifecycle:
             if self.thread is not None and self.thread.is_alive():

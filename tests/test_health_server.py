@@ -582,6 +582,19 @@ class TestHealthRouting:
             assert conn.getresponse().status == 404
 
 
+class TestBadRequestTarget:
+    def test_an_unparseable_target_answers_400_not_a_handler_error(self) -> None:
+        server = HealthServer(0, lambda: {"status": "healthy"}, host="127.0.0.1")
+        server.start_background()
+        try:
+            for method in ("GET", "HEAD"):
+                with socket.create_connection(("127.0.0.1", server.server_address[1]), timeout=5) as sock:
+                    sock.sendall(f"{method} http://[bad/health HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n".encode())
+                    assert sock.recv(4096).startswith(b"HTTP/1.0 400")
+        finally:
+            server.stop()
+
+
 class TestHealthHost:
     def test_default_bind_address_is_unchanged(self) -> None:
         server = HealthServer(0, Mock())
