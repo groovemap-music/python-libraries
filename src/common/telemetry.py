@@ -33,6 +33,7 @@ live next door in :mod:`common.tracing`; this module owns provider lifecycle onl
 
 import asyncio
 import logging
+from asyncio import AbstractEventLoop, Task
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as distribution_version
 from os import environ, getenv
@@ -45,12 +46,16 @@ from weakref import WeakKeyDictionary
 try:
     from opentelemetry import metrics as _metrics_api
     from opentelemetry import trace as _trace_api
+    from opentelemetry.metrics import Meter, MeterProvider
+    from opentelemetry.trace import TracerProvider
 except ImportError:  # pragma: no cover - covered by the no-op shim tests
     # The OpenTelemetry API ships with the `otel` extra, not with the base package. A consumer
     # pinned to an older lockfile resolves this library without it, and `common` must keep
     # importing and working there: every instrument simply becomes a local no-op.
     _metrics_api = None  # type: ignore[assignment]
     _trace_api = None  # type: ignore[assignment]
+    # Annotation names stay resolvable for inspect.signature and typing.get_type_hints without the API.
+    Meter = MeterProvider = TracerProvider = Any  # type: ignore[assignment,misc]
 
 # Deliberately untyped: mypy runs with the extra installed and would otherwise prove every
 # `metrics is None` / `trace is None` guard unreachable, which is exactly the case this module
@@ -60,13 +65,9 @@ trace: Any = _trace_api
 
 
 if TYPE_CHECKING:  # pragma: no cover
-    from asyncio import AbstractEventLoop, Task
-
-    from opentelemetry.metrics import Meter, MeterProvider
     from opentelemetry.sdk.metrics import MeterProvider as SdkMeterProvider
     from opentelemetry.sdk.resources import Resource
     from opentelemetry.sdk.trace import TracerProvider as SdkTracerProvider
-    from opentelemetry.trace import TracerProvider
 
 
 logger = logging.getLogger(__name__)

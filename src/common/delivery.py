@@ -8,20 +8,17 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from collections.abc import Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from enum import StrEnum
 from math import isfinite
 from time import perf_counter
-from typing import TYPE_CHECKING, Any, Literal, Protocol
+from types import TracebackType  # noqa: TC003
+from typing import Any, Literal, Protocol
 
 import structlog
 
-
-if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Awaitable, Callable
-    from contextlib import AbstractContextManager
-    from types import TracebackType
 
 logger = structlog.get_logger(__name__)
 

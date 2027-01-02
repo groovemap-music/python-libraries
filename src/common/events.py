@@ -30,18 +30,15 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Iterable, Mapping  # noqa: TC003 - runtime annotation introspection needs this name.
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from functools import cache
 from importlib.resources import files
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, Final
+from typing import Any, Final
 
 from common.identity import new_id
-
-
-if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
 
 
 __all__ = [

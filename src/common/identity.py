@@ -28,18 +28,31 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Iterable, Mapping  # noqa: TC003 - runtime annotation introspection needs these names.
 from dataclasses import dataclass
 from functools import cache
 from importlib.resources import files
+from types import GenericAlias
 from typing import TYPE_CHECKING, Any, Final
 
 from common.query_debug import execute_sql
 
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
-
     from psycopg import AsyncConnection, AsyncCursor
+else:
+
+    class _PsycopgName:
+        """Stand-in that lets annotations naming psycopg classes resolve without importing psycopg.
+
+        Importing psycopg costs about 100 ms, and it is an optional extra. The real classes are what type checkers see.
+        """
+
+        def __class_getitem__(cls, item: object) -> GenericAlias:
+            return GenericAlias(cls, item)
+
+    AsyncConnection = type("AsyncConnection", (_PsycopgName,), {})
+    AsyncCursor = type("AsyncCursor", (_PsycopgName,), {})
 
 
 __all__ = [

@@ -6,9 +6,10 @@ import inspect
 import logging
 import re
 import warnings
+from collections.abc import Callable, Mapping  # noqa: TC003 - runtime annotation introspection needs these names.
 from copy import copy
 from time import perf_counter
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import aio_pika
@@ -27,10 +28,6 @@ from .db_resilience import (
     ExponentialBackoff,
     ResilientConnection,
 )
-
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
 
 
 logger = logging.getLogger(__name__)

@@ -11,18 +11,19 @@ a destination or system, never an id, a query, a file name, or a routing key tha
 """
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping, MutableMapping, Sequence
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from common import telemetry
 
 
-if TYPE_CHECKING:  # pragma: no cover
-    from collections.abc import Iterator, MutableMapping, Sequence
-
+try:
     from opentelemetry.context import Context
     from opentelemetry.trace import Tracer
+except ImportError:  # pragma: no cover - the API ships with the `otel` extra
+    # Annotation names stay resolvable for inspect.signature and typing.get_type_hints without the API.
+    Context = Tracer = Any  # type: ignore[assignment,misc]
 
 
 logger = logging.getLogger(__name__)

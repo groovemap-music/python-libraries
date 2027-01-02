@@ -2,17 +2,14 @@
 
 import json
 import logging
+from collections.abc import Callable  # noqa: TC003 - runtime annotation introspection needs this name.
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock, Thread
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 from common.redaction import redacted_exception_chain
-
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
 
 
 logger = logging.getLogger(__name__)
