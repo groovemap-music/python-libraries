@@ -140,6 +140,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## v0.2.0 (2026-12-14)
 
+This version was never pushed as a tag: `v0.2.0` exists only in local clones, and the first tag on GitHub is
+`v0.3.0`.
+
 ### Release notes
 
 - **BREAKING:** `common.agent_tools.discovery.search` now takes `valkey=` and forwards it to

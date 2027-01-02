@@ -85,3 +85,11 @@ def test_the_maintaining_guide_gives_the_same_container_commands_as_ci() -> None
 
     for image in re.findall(r"(?:rabbitmq|postgres):[\w.-]+@sha256:[0-9a-f]{64}", workflow):
         assert image in readme, f"maintaining guide does not use the image CI pins: {image}"
+
+
+def test_maintaining_guide_states_no_test_counts() -> None:
+    """Counts of integration tests drift with every new test; the recipe reports the real ones."""
+    guide = (REPO_ROOT / "docs/maintaining.md").read_text()
+    section = guide.split("## Integration tests", 1)[1].split("\n## ", 1)[0]
+
+    assert not re.search(r"\b\d+\s+(?:\w+\s+)?tests?\b", section), "say what a run needs, not how many tests it has"

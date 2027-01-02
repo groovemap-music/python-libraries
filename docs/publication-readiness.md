@@ -52,8 +52,9 @@ verification, and removal of the temporary private-library credentials are compl
 steps. The consumer matrix retains their pre-cutover evidence and does not claim to be live
 infrastructure state.
 
-The remaining external gate is separate approval of the annotated tag, trusted publisher, and
-package registry publication. The version itself moves in the reviewed change that needs it: see
+The remaining external gates are separate approval of each new annotated tag, and of the trusted publisher and
+package registry publication, which have not happened. Tags already pushed are listed by
+`git ls-remote --tags origin`. The version itself moves in the reviewed change that needs it: see
 [Breaking changes carry their version bump](compatibility-and-releases.md#breaking-changes-carry-their-version-bump).
 
 The readiness command never commits, tags, pushes, publishes, changes visibility, or removes a

@@ -61,8 +61,12 @@ own `python3`). **Repository ruleset:** `Automation pin` must be a required stat
 repository setting, so the operator makes it; nothing in this repository does. `.github/CODEOWNERS`
 covers `.github/workflows/` and the verifier.
 
-Network access and publishing stay outside `just check`. `audit` needs current vulnerability
-data, while `bump`, `release-dry-run`, and `publication-readiness` remain local-only; none publishes,
+The first `just check` needs the network: `just setup` fetches the pinned publication-hygiene script from
+the `groovemap-music/automation` repository on GitHub into `.git/publication-hygiene/`, `uv sync` downloads the
+locked dependencies, and `check-release-permissions.py` caches the pinned reusable workflow in
+`.git/release-permissions/`. Each is fetched again only when its pin or lock changes (the two `.git` caches are shared by every worktree of
+the clone), and later runs work offline. Publishing stays outside `just check`. `audit` needs current
+vulnerability data, while `bump`, `release-dry-run`, and `publication-readiness` remain local-only; none publishes,
 tags, pushes, or changes repository visibility.
 
 ## Integration tests
@@ -126,8 +130,11 @@ POSTGRES_CONTAINER=python-libraries-postgres \
 just test-integration
 ```
 
-That is the CI configuration: 34 tests pass and the six Neo4j driver tests in
-`tests/test_probe_outside_lock.py` are skipped. To run those as well, start Neo4j and add
+That is the CI configuration. Every test that needs RabbitMQ or PostgreSQL runs, and the live Neo4j driver
+tests in `tests/test_probe_outside_lock.py` skip, because CI has no Neo4j. `just test-integration`
+prints the exact passed and skipped counts. `uv run pytest -m integration --collect-only -q` lists what
+each file contributes. Which service a file needs is stated in its module docstring and its `skipif`
+reason (`RABBITMQ_HOST`, `POSTGRES_HOST`, `NEO4J_URI`). To run the Neo4j tests as well, start Neo4j and add
 `NEO4J_URI=bolt://127.0.0.1:7687 NEO4J_PASSWORD=<password> NEO4J_CONTAINER=python-libraries-neo4j`:
 
 ```bash
@@ -136,7 +143,7 @@ docker run --detach --name python-libraries-neo4j --publish 7687:7687 \
   neo4j:2026-community@sha256:dbc377fb9cd8fe8dabc19d3041b197d5ca0ef8bae514cea175b8df265e5b7a76
 ```
 
-All 40 tests then pass. Remove the containers afterwards with `docker rm -f -v <name>`.
+Every selected test then runs, with none skipped. Remove the containers afterwards with `docker rm -f -v <name>`.
 
 CI provisions the RabbitMQ and PostgreSQL containers above, waits for both to be ready, and
 passes `just test-integration` through the reusable workflow's integration command. That
