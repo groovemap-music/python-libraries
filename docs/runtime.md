@@ -520,6 +520,20 @@ The consumer owns metric registration, port selection, startup, and shutdown. It
 `start_background()` and `stop()` as part of its own lifecycle. `stop()` is safe before `start_background()` and when called twice; `start_background()` twice keeps one thread, and after `stop()` it raises `OSError`. `host` defaults to `0.0.0.0` so containers can be checked from outside; pass `127.0.0.1` for a local run. The library does not start a
 server during import and does not create application-specific metrics.
 
+## Credentials in log lines
+
+Every log line this library writes about a connection failure goes through
+`common.redaction.redact_secrets`: the connect, retry, circuit-breaker, health-check and close
+messages of the PostgreSQL, Neo4j and RabbitMQ helpers, their connection URLs, and the tracebacks
+`batch` and `delivery` log. Host, port, database, SQLSTATE and the server's own wording are kept.
+Spans and metrics carry only the exception type.
+
+Only what the library writes is cleaned. The exception that reaches your code keeps its type and
+text, credentials included if the driver put them there, so pass it through `redact_secrets(str(exc))`
+or `redacted_exception_chain(exc)` (causes, contexts, notes, group members) before you log it, and
+`redacted_traceback(exc)` where you would use `exc_info`. The module docstring of
+`common.redaction` lists the forms it cannot recognise safely.
+
 ## Telemetry boundary
 
 `setup_telemetry(service_name, *, service_version=None)` installs one process-wide

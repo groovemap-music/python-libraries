@@ -15,6 +15,7 @@ from types import TracebackType  # noqa: TC003
 from typing import Any, Literal, Protocol, TypeVar
 
 from common.delivery import Delivery, DeliveryObserver, DeliveryResult, FailureClassifier, FailureKind, Settlement, requeue_or_dead_letter
+from common.redaction import redacted_traceback
 
 
 logger = logging.getLogger(__name__)
@@ -609,9 +610,9 @@ class AsyncBatchEngine[KeyT, PayloadT]:
             except TimeoutError:
                 try:
                     await self.flush(key)
-                except Exception:
+                except Exception as exc:
                     self._periodic_failures[key] += 1
-                    logger.exception(f"❌ Periodic flush of {key} failed; its work stays queued for the next tick")
+                    logger.error(f"❌ Periodic flush of {key} failed; its work stays queued for the next tick\n{redacted_traceback(exc)}")
 
     def shutdown(self) -> None:
         self._shutdown.set()

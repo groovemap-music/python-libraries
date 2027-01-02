@@ -12,6 +12,7 @@ from neo4j import AsyncGraphDatabase, GraphDatabase
 from neo4j.exceptions import Neo4jError, ServiceUnavailable, SessionExpired
 
 from common import runtime_metrics, tracing
+from common.redaction import redact_secrets
 
 from .db_resilience import (
     AsyncResilientConnection,
@@ -72,7 +73,7 @@ class ResilientNeo4jDriver(ResilientConnection[Any]):
 
     def _create_driver(self) -> Any:
         """Create a new Neo4j driver instance."""
-        logger.info(f"🔗 Creating new Neo4j driver connection to {self.uri}")
+        logger.info(f"🔗 Creating new Neo4j driver connection to {redact_secrets(str(self.uri))}")
         driver = GraphDatabase.driver(self.uri, auth=self.auth, **self.driver_kwargs)
         return driver
 
@@ -84,7 +85,7 @@ class ResilientNeo4jDriver(ResilientConnection[Any]):
                 record = result.single()
                 return record is not None and record["healthy"] == 1
         except Exception as e:
-            logger.warning(f"⚠️ Neo4j health check failed: {e}")
+            logger.warning(f"⚠️ Neo4j health check failed: {redact_secrets(str(e))}")
             return False
 
     def session(self, **kwargs: Any) -> Any:
@@ -113,7 +114,7 @@ class ResilientNeo4jDriver(ResilientConnection[Any]):
                     self._connection.close()
                     logger.info("✅ Neo4j driver closed")
                 except Exception as e:
-                    logger.warning(f"⚠️ Error closing Neo4j driver: {e}")
+                    logger.warning(f"⚠️ Error closing Neo4j driver: {redact_secrets(str(e))}")
                 finally:
                     self._connection = None
             self._reset_health_state()
@@ -189,7 +190,7 @@ class AsyncResilientNeo4jDriver(AsyncResilientConnection[Any]):
 
     async def _create_driver(self) -> Any:
         """Create a new async Neo4j driver instance."""
-        logger.info(f"🔗 Creating new async Neo4j driver connection to {self.uri}")
+        logger.info(f"🔗 Creating new async Neo4j driver connection to {redact_secrets(str(self.uri))}")
         driver = AsyncGraphDatabase.driver(self.uri, auth=self.auth, **self.driver_kwargs)
         return driver
 
@@ -201,7 +202,7 @@ class AsyncResilientNeo4jDriver(AsyncResilientConnection[Any]):
                 record = await result.single()
                 return record is not None and record["healthy"] == 1
         except Exception as e:
-            logger.warning(f"⚠️ Async Neo4j health check failed: {e}")
+            logger.warning(f"⚠️ Async Neo4j health check failed: {redact_secrets(str(e))}")
             return False
 
     @asynccontextmanager
@@ -245,7 +246,7 @@ class AsyncResilientNeo4jDriver(AsyncResilientConnection[Any]):
                     await self._connection.close()
                     logger.info("✅ Async Neo4j driver closed")
                 except Exception as e:
-                    logger.warning(f"⚠️ Error closing async Neo4j driver: {e}")
+                    logger.warning(f"⚠️ Error closing async Neo4j driver: {redact_secrets(str(e))}")
                 finally:
                     self._connection = None
             self._last_healthy_at = 0.0
@@ -267,7 +268,9 @@ def with_neo4j_retry(func: Any, max_retries: int = 3, backoff: ExponentialBackof
                 last_error = e
                 if attempt < max_retries - 1:
                     delay = backoff.get_delay(attempt)
-                    logger.warning(f"⚠️ Neo4j transaction failed (attempt {attempt + 1}/{max_retries}): {e}. Retrying in {delay:.1f} seconds...")
+                    logger.warning(
+                        f"⚠️ Neo4j transaction failed (attempt {attempt + 1}/{max_retries}): {redact_secrets(str(e))}. Retrying in {delay:.1f} seconds..."
+                    )
                     time.sleep(delay)
                 else:
                     logger.error(f"❌ Neo4j transaction failed after {max_retries} attempts")
@@ -295,7 +298,9 @@ def with_async_neo4j_retry(func: Any, max_retries: int = 3, backoff: Exponential
                 last_error = e
                 if attempt < max_retries - 1:
                     delay = backoff.get_delay(attempt)
-                    logger.warning(f"⚠️ Async Neo4j transaction failed (attempt {attempt + 1}/{max_retries}): {e}. Retrying in {delay:.1f} seconds...")
+                    logger.warning(
+                        f"⚠️ Async Neo4j transaction failed (attempt {attempt + 1}/{max_retries}): {redact_secrets(str(e))}. Retrying in {delay:.1f} seconds..."
+                    )
                     await asyncio.sleep(delay)
                 else:
                     logger.error(f"❌ Async Neo4j transaction failed after {max_retries} attempts")

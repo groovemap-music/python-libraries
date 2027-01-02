@@ -14,6 +14,7 @@ from psycopg.errors import DatabaseError, DataError, IntegrityError, InterfaceEr
 
 from common import runtime_metrics, tracing
 from common.delivery import FailureKind
+from common.redaction import redact_secrets
 
 from .db_resilience import (
     AsyncResilientConnection,
@@ -271,7 +272,7 @@ class AsyncPostgreSQLPool:
             except asyncio.QueueFull:
                 break
             except Exception as e:
-                logger.warning(f"⚠️ Failed to create initial connection: {e}")
+                logger.warning(f"⚠️ Failed to create initial connection: {redact_secrets(str(e))}")
 
         # Start health check task
         self._health_check_task = asyncio.create_task(self._health_check_loop())
@@ -427,7 +428,7 @@ class AsyncPostgreSQLPool:
                     except Exception as e:
                         async with self._lock:
                             self.active_connections = max(0, self.active_connections - 1)
-                        logger.warning(f"⚠️ Failed to replenish connection: {e}")
+                        logger.warning(f"⚠️ Failed to replenish connection: {redact_secrets(str(e))}")
                         break
                     try:
                         self.connections.put_nowait(conn)
@@ -552,7 +553,9 @@ class AsyncPostgreSQLPool:
 
                     if retry_count < self.max_retries:
                         delay = self.backoff.get_delay(retry_count - 1)
-                        logger.warning(f"⚠️ PostgreSQL connection attempt {retry_count} failed: {e}. Retrying in {delay:.1f} seconds...")
+                        logger.warning(
+                            f"⚠️ PostgreSQL connection attempt {retry_count} failed: {redact_secrets(str(e))}. Retrying in {delay:.1f} seconds..."
+                        )
                         await asyncio.sleep(delay)
 
             if not conn:
@@ -571,9 +574,11 @@ class AsyncPostgreSQLPool:
                 # The server answered with a verdict about the statement or data (e.g.
                 # ProgramLimitExceeded), not a connection problem. Say so; the connection is
                 # still discarded below because its transaction state is unknown.
-                logger.warning(f"⚠️ Permanent database error during operation (SQLSTATE {e.sqlstate}), not a connection failure: {e}")
+                logger.warning(
+                    f"⚠️ Permanent database error during operation (SQLSTATE {e.sqlstate}), not a connection failure: {redact_secrets(str(e))}"
+                )
             else:
-                logger.warning(f"⚠️ Connection error during operation: {e}")
+                logger.warning(f"⚠️ Connection error during operation: {redact_secrets(str(e))}")
             # A dead connection reached the caller inside the probe TTL; its idle siblings were most
             # likely lost with it (server restart, failover), so make the next checkouts probe again.
             self._verified_at.clear()
@@ -585,7 +590,7 @@ class AsyncPostgreSQLPool:
             raise
         except InterfaceError as e:
             # Connection error during use - don't return to pool
-            logger.warning(f"⚠️ Connection error during operation: {e}")
+            logger.warning(f"⚠️ Connection error during operation: {redact_secrets(str(e))}")
             self._verified_at.clear()
             with contextlib.suppress(Exception):
                 await conn.close()
